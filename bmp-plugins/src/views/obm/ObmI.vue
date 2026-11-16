@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import PluginLayout from '@/components/PluginLayout.vue'
+import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
 const loading = ref(true)
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white text-slate-800">
+    <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-i" />
 
         <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
@@ -154,10 +154,10 @@ onBeforeUnmount(() => {
                 <span class="text-3xl font-extrabold text-[#F59E0B] tracking-tight">{{ kpi.bmpScore }}%</span>
                 <div class="text-right space-y-0.5 text-[11px] font-bold">
                     <div class="text-[#000000]">Sumatra <span class="font-black text-[#006D65] ml-1">{{ kpi.sumatraScore
-                            }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i class="fas fa-caret-up"></i>
+                    }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i class="fas fa-caret-up"></i>
                             {{ kpi.sumatraMoM }}</span></div>
                     <div class="text-[#000000]">Kalimantan <span class="font-black text-[#006D65] ml-1">{{
-                            kpi.kalimantanScore }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i
+                        kpi.kalimantanScore }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i
                                 class="fas fa-caret-up"></i> {{ kpi.kalimantanMoM }}</span></div>
                 </div>
             </div>
@@ -166,5 +166,5 @@ onBeforeUnmount(() => {
                         class="fas fa-caret-up"></i> {{ kpi.momOverall }} pp MoM</span>
             </div>
         </div>
-    </PluginLayout>
+    </PluginCardLayout>
 </template>

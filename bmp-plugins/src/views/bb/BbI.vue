@@ -138,10 +138,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="Estate Block BMP Metadata" bgClass="bg-white text-slate-800">
+    <PluginLayout :loading="loading" :error="error" title="Estate Block BMP Metadata" bgClass="text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/bb-i" />
 
-        <div v-else class="bg-white p-4 shadow-2xs flex items-center justify-between w-full h-full overflow-hidden">
+        <div v-else class="shadow-2xs flex items-center justify-between w-full h-full overflow-hidden">
             <div class="flex flex-1 text-[10px] space-x-2">
                 <div class="flex-1">
                     <span class="text-slate-400 block text-[9px]">Estate</span>
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
                 <strong class="text-xs font-black text-[#006D65] block">{{ meta.template }}</strong>
                 <span
                     class="bg-[#F59E0B] text-white text-[8px] font-extrabold px-2 py-0.5 rounded-full inline-block mt-0.5">{{
-                    meta.badge }}</span>
+                        meta.badge }}</span>
             </div>
         </div>
     </PluginLayout>

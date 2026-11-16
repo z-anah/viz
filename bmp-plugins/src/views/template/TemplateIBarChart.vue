@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Chart from 'chart.js/auto'
-import PluginLayout from '@/components/PluginLayout.vue'
+import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
 const loading = ref(true)
@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="Eating Habits" bgClass="bg-white">
+    <PluginCardLayout :loading="loading" :error="error" title="Eating Habits" bgClass="bg-white">
         <!-- Reusable Required Marks Component for Fallback/Standalone Mode -->
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/template-i-bar-chart" />
 
@@ -231,19 +231,19 @@ onBeforeUnmount(() => {
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
                     <span class="text-slate-600">Lunch: <strong class="text-slate-900">{{ chartDataValues.Lunch ?? '_'
-                    }}</strong></span>
+                            }}</strong></span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
                     <span class="text-slate-600">Dinner: <strong class="text-slate-900">{{ chartDataValues.Dinner ?? '_'
-                    }}</strong></span>
+                            }}</strong></span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
                     <span class="text-slate-600">Snacks: <strong class="text-slate-900">{{ chartDataValues.Snacks ?? '_'
-                    }}</strong></span>
+                            }}</strong></span>
                 </div>
             </div>
         </div>
-    </PluginLayout>
+    </PluginCardLayout>
 </template>

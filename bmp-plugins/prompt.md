@@ -208,7 +208,7 @@ tabHelpers.js
 useTabData.js
 
 use same 
-PluginLayout.vue
+PluginCardLayout.vue
 
 updated
 ObmBmpScoreTm.vue

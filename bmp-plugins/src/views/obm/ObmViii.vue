@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Chart from 'chart.js/auto'
-import PluginLayout from '@/components/PluginLayout.vue'
+import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
 const loading = ref(true)
@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="Yield vs Budget YTD per Region–Area"
+    <PluginCardLayout :loading="loading" :error="error" title="Yield vs Budget YTD per Region–Area"
         bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-viii" />
 
@@ -186,5 +186,5 @@ onBeforeUnmount(() => {
                 <canvas ref="chartCanvas"></canvas>
             </div>
         </div>
-    </PluginLayout>
+    </PluginCardLayout>
 </template>

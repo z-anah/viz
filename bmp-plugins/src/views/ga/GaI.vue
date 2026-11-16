@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import PluginLayout from '@/components/PluginLayout.vue'
+import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
 const loading = ref(true)
@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="Top 10 Risk Estate" bgClass="bg-white text-slate-800">
+    <PluginCardLayout :loading="loading" :error="error" title="Top 10 Risk Estate" bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/ga-i" />
 
         <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
@@ -167,5 +167,5 @@ onBeforeUnmount(() => {
                 current entries are examples.
             </div>
         </div>
-    </PluginLayout>
+    </PluginCardLayout>
 </template>

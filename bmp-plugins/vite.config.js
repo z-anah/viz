@@ -9,7 +9,7 @@ export default defineConfig({
   base: '/viz/', // <--- Add this line
   plugins: [
     vue(),
-    vueDevTools(),
+    // vueDevTools(),
     tailwindcss(),
   ],
   resolve: {
@@ -17,4 +17,8 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    port: 5174,
+    strictPort: true // Optional: throws an error if 5174 is already in use instead of auto-switching
+  }
 })

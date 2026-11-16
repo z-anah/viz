@@ -1,18 +1,17 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import PluginLayout from '@/components/PluginLayout.vue'
-import RequiredMarks from '@/components/RequiredMarks.vue'
 
+const isTableauMode = ref(true)
 const loading = ref(true)
 const error = ref('')
-const isTableauMode = ref(false)
 
-const upkeep = ref({ planned: '9 act.', realized: '5 act.', ach: '52.5%' })
-const soilWater = ref({ planned: '2 act.', realized: '2 act.', ach: '75.0%' })
-const nutrient = ref({ planned: '6 act.', realized: '5 act.', ach: '51.9%' })
-const crop = ref({ planned: '3 act.', realized: '3 act.', ach: '84.9%' })
-const pest = ref({ planned: '6 act.', realized: '6 act.', ach: '75.8%' })
-const yieldData = ref({ budget: '16.40', bbc: '14.60', actual: '13.84', ach: '89.6%' })
+// Reactive data objects for each card
+const upkeep = ref({ planned: '0 act.', realized: '0 act.', ach: '0.0%' })
+const soilWater = ref({ planned: '0 act.', realized: '0 act.', ach: '0.0%' })
+const nutrient = ref({ planned: '0 act.', realized: '0 act.', ach: '0.0%' })
+const crop = ref({ planned: '0 act.', realized: '0 act.', ach: '0.0%' })
+const pest = ref({ planned: '0 act.', realized: '0 act.', ach: '0.0%' })
+const yieldData = ref({ budget: '0', bbc: '0', actual: '0', ach: '0.0%', bmpBlockAch: '0%' })
 
 const requiredMarks = [
     { fieldName: 'Cf Bmp Activity Category', target: 'Dimension', description: 'BMP Category name' },
@@ -38,34 +37,43 @@ function processTableauData(table) {
 
     data.forEach(row => {
         const cat = catIdx >= 0 && row[catIdx] ? String(row[catIdx].formattedValue ?? row[catIdx].value).toLowerCase() : ''
-        const plan = planIdx >= 0 && row[planIdx] ? (row[planIdx].formattedValue ?? row[planIdx].value) : null
-        const real = realIdx >= 0 && row[realIdx] ? (row[realIdx].formattedValue ?? row[realIdx].value) : null
+
+        const rawPlan = planIdx >= 0 && row[planIdx] ? (row[planIdx].value ?? row[planIdx].formattedValue) : null
+        const rawReal = realIdx >= 0 && row[realIdx] ? (row[realIdx].value ?? row[realIdx].formattedValue) : null
+
+        const planNum = Number(rawPlan)
+        const realNum = Number(rawReal)
+
+        // Clean formatting: handle tiny/fractional decimals vs whole numbers cleanly (max 2 decimals if needed, or whole integers)
+        const plan = !isNaN(planNum) ? (planNum > 0 && planNum < 1 ? planNum.toFixed(2) : Math.round(planNum)) : rawPlan
+        const real = !isNaN(realNum) ? (realNum > 0 && realNum < 1 ? realNum.toFixed(2) : Math.round(realNum)) : rawReal
+
         const achVal = achIdx >= 0 && row[achIdx] ? Number(row[achIdx].value ?? row[achIdx].formattedValue) : null
         const achStr = achVal !== null ? (!isNaN(achVal) ? (achVal > 1 ? `${achVal.toFixed(1)}%` : `${(achVal * 100).toFixed(1)}%`) : null) : null
 
         if (/upkeep/i.test(cat)) {
-            if (plan) upkeep.value.planned = `${plan} act.`
-            if (real) upkeep.value.realized = `${real} act.`
+            if (plan !== null) upkeep.value.planned = `${plan} act.`
+            if (real !== null) upkeep.value.realized = `${real} act.`
             if (achStr) upkeep.value.ach = achStr
         } else if (/soil|water|conservation/i.test(cat)) {
-            if (plan) soilWater.value.planned = `${plan} act.`
-            if (real) soilWater.value.realized = `${real} act.`
+            if (plan !== null) soilWater.value.planned = `${plan} act.`
+            if (real !== null) soilWater.value.realized = `${real} act.`
             if (achStr) soilWater.value.ach = achStr
         } else if (/nutrient/i.test(cat)) {
-            if (plan) nutrient.value.planned = `${plan} act.`
-            if (real) nutrient.value.realized = `${real} act.`
+            if (plan !== null) nutrient.value.planned = `${plan} act.`
+            if (real !== null) nutrient.value.realized = `${real} act.`
             if (achStr) nutrient.value.ach = achStr
         } else if (/crop/i.test(cat)) {
-            if (plan) crop.value.planned = `${plan} act.`
-            if (real) crop.value.realized = `${real} act.`
+            if (plan !== null) crop.value.planned = `${plan} act.`
+            if (real !== null) crop.value.realized = `${real} act.`
             if (achStr) crop.value.ach = achStr
         } else if (/pest|disease/i.test(cat)) {
-            if (plan) pest.value.planned = `${plan} act.`
-            if (real) pest.value.realized = `${real} act.`
+            if (plan !== null) pest.value.planned = `${plan} act.`
+            if (real !== null) pest.value.realized = `${real} act.`
             if (achStr) pest.value.ach = achStr
         } else if (/yield|gap|production/i.test(cat)) {
-            if (plan) yieldData.value.budget = String(plan)
-            if (real) yieldData.value.actual = String(real)
+            if (plan !== null) yieldData.value.budget = String(plan)
+            if (real !== null) yieldData.value.actual = String(real)
             if (achStr) yieldData.value.ach = achStr
         }
     })
@@ -135,180 +143,163 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="BMP Categories & Yield Gap"
-        bgClass="bg-white text-slate-800">
-        <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/bb-ii" />
 
-        <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
-            <!-- Top Headers Row -->
-            <div class="flex flex-row gap-2 mb-2 w-full">
-                <div style="width: calc(67% - 0.3rem);"
-                    class="bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
-                    <span class="text-[10px] font-black text-[#00463E] uppercase tracking-wider">INPUT &middot; 70%
-                        <span class="font-normal text-[9px] text-slate-500">BMP ACTIVITY (5 KATEGORI)</span></span>
-                </div>
-                <div style="width: calc(33% - 0.3rem);"
-                    class="bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
-                    <span class="text-[10px] font-black text-[#00463E] uppercase tracking-wider">OUTPUT &middot;
-                        30%</span>
-                </div>
-            </div>
 
-            <!-- Cards Column Layout (using flex cols instead of grid) -->
-            <div class="flex flex-row gap-2 flex-1 items-stretch w-full">
-                <!-- Upkeep Management -->
-                <div
-                    class="flex-1 bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs">
-                    <div>
-                        <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Upkeep Management</h4>
-                        <span class="text-[9px] text-slate-400">weight 20%</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1 text-center">
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Planned</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ upkeep.planned }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Realized</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ upkeep.realized }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Ach.</span>
-                            <strong class="text-[11px] font-black text-[#F59E0B]">{{ upkeep.ach }}</strong>
-                        </div>
-                    </div>
-                    <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
-                </div>
-
-                <!-- Soil & Water Conservation -->
-                <div
-                    class="flex-1 bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs">
-                    <div>
-                        <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Soil & Water Conservation</h4>
-                        <span class="text-[9px] text-slate-400">weight 10%</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Planned</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ soilWater.planned }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Realized</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ soilWater.realized }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Ach.</span>
-                            <strong class="text-[11px] font-black text-[#F59E0B]">{{ soilWater.ach }}</strong>
-                        </div>
-                    </div>
-                    <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
-                </div>
-
-                <!-- Nutrient Management -->
-                <div
-                    class="flex-1 bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs">
-                    <div>
-                        <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Nutrient Management</h4>
-                        <span class="text-[9px] text-slate-400">weight 30%</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1 text-center">
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Planned</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ nutrient.planned }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Realized</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ nutrient.realized }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Ach.</span>
-                            <strong class="text-[11px] font-black text-[#F59E0B]">{{ nutrient.ach }}</strong>
-                        </div>
-                    </div>
-                    <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
-                </div>
-
-                <!-- Crop Management -->
-                <div
-                    class="flex-1 bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs">
-                    <div class="flex items-start justify-between">
-                        <div>
-                            <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Crop Management</h4>
-                            <span class="text-[9px] text-slate-400">weight 30%</span>
-                        </div>
-                        <span class="bg-[#00463E] text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded">A&CI
-                            40%</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1 text-center">
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Planned</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ crop.planned }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Realized</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ crop.realized }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Ach.</span>
-                            <strong class="text-[11px] font-black text-[#F59E0B]">{{ crop.ach }}</strong>
-                        </div>
-                    </div>
-                    <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
-                </div>
-
-                <!-- Integrated Pest & Disease -->
-                <div
-                    class="flex-1 bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs">
-                    <div>
-                        <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Integrated Pest & Disease</h4>
-                        <span class="text-[9px] text-slate-400">weight 10%</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Planned</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ pest.planned }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Realized</span>
-                            <strong class="text-[11px] font-black text-slate-800">{{ pest.realized }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-[8px] text-slate-400 block">Ach.</span>
-                            <strong class="text-[11px] font-black text-[#F59E0B]">{{ pest.ach }}</strong>
-                        </div>
-                    </div>
-                    <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
-                </div>
-
-                <!-- Yield Gap Production (Output) -->
-                <div
-                    class="flex-1 bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs">
-                    <div>
-                        <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Yield Gap Production</h4>
-                        <span class="text-[9px] text-slate-400">weight 100% (Output)</span>
-                    </div>
-                    <!-- Switched to flex flex-row to guarantee a single row -->
-                    <div class="flex flex-row gap-1 my-2 text-center">
-                        <div class="flex-1">
-                            <span class="text-[8px] text-slate-400 block">Budget</span>
-                            <strong class="text-[10px] font-black text-slate-800">{{ yieldData.budget }}</strong>
-                        </div>
-                        <div class="flex-1">
-                            <span class="text-[8px] text-slate-400 block">BBC</span>
-                            <strong class="text-[10px] font-black text-slate-800">{{ yieldData.bbc }}</strong>
-                        </div>
-                        <div class="flex-1">
-                            <span class="text-[8px] text-slate-400 block">Actual</span>
-                            <strong class="text-[10px] font-black text-slate-800">{{ yieldData.actual }}</strong>
-                        </div>
-                        <div class="flex-1">
-                            <span class="text-[8px] text-slate-400 block">Ach.</span>
-                            <strong class="text-[10px] font-black text-[#F59E0B]">{{ yieldData.ach }}</strong>
-                        </div>
-                    </div>
-                    <div class="text-[8px] text-slate-400">t/ha YTD &middot; Ach. = 50% Bgt + 50% BBC</div>
-                </div>
-            </div>
+    <div class="flex flex-row gap-2 ">
+        <div style="width: calc(84% - 0.8rem);"
+            class="bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
+            <span class="text-[10px] font-black text-[#00463E] uppercase tracking-wider">INPUT &middot; 70%
+                <span class="font-normal text-[9px] text-slate-500">BMP ACTIVITIES (5 CATEGORIES)</span></span>
         </div>
-    </PluginLayout>
+        <div style="width: calc(17% - 0.8rem);" class=" bg-[#F1F5F9] px-3 py-1.5 rounded border
+                    border-[#E2E8F0] flex items-center">
+            <span class="text-[10px] font-black text-[#00463E] uppercase tracking-wider">OUTPUT &middot;
+                30%</span>
+        </div>
+    </div>
+    <div class="flex flex-row gap-3 my-2 overflow-x-auto pb-2">
+
+        <!-- Card 1: Upkeep Management -->
+        <div class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+            <div>
+                <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Upkeep Management</h4>
+                <span class="text-[9px] text-slate-400">weight 20%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Planned</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ upkeep.planned }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Realized</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ upkeep.realized }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Ach.</span>
+                    <strong class="text-[11px] font-black text-[#EF4444]">{{ upkeep.ach }}</strong>
+                </div>
+            </div>
+            <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
+        </div>
+
+        <!-- Card 2: Soil & Water Conservation -->
+        <div class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+            <div>
+                <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Soil &amp; Water Conservation</h4>
+                <span class="text-[9px] text-slate-400">weight 10%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Planned</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ soilWater.planned }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Realized</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ soilWater.realized }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Ach.</span>
+                    <strong class="text-[11px] font-black text-[#EF4444]">{{ soilWater.ach }}</strong>
+                </div>
+            </div>
+            <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
+        </div>
+
+        <!-- Card 3: Nutrient Management -->
+        <div class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+            <div>
+                <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Nutrient Management</h4>
+                <span class="text-[9px] text-slate-400">weight 30%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Planned</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ nutrient.planned }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Realized</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ nutrient.realized }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Ach.</span>
+                    <strong class="text-[11px] font-black text-[#EF4444]">{{ nutrient.ach }}</strong>
+                </div>
+            </div>
+            <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
+        </div>
+
+        <!-- Card 4: Crop Management -->
+        <div class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+            <div>
+                <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Crop Management</h4>
+                <span class="text-[9px] text-slate-400">weight 30%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Planned</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ crop.planned }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Realized</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ crop.realized }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Ach.</span>
+                    <strong class="text-[11px] font-black text-[#10B981]">{{ crop.ach }}</strong>
+                </div>
+            </div>
+            <div class="text-[8px] text-slate-400">activities &middot; weighted ach. (excl. A&amp;CI)</div>
+        </div>
+
+        <!-- Card 5: Integrated Pest & Disease -->
+        <div class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+            <div>
+                <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Integrated Pest &amp; Disease</h4>
+                <span class="text-[9px] text-slate-400">weight 10%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Planned</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ pest.planned }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Realized</span>
+                    <strong class="text-[11px] font-black text-slate-800">{{ pest.realized }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Ach.</span>
+                    <strong class="text-[11px] font-black text-[#EF4444]">{{ pest.ach }}</strong>
+                </div>
+            </div>
+            <div class="text-[8px] text-slate-400">activities &middot; weighted ach.</div>
+        </div>
+
+        <!-- Card 6: Yield Gap Production -->
+        <div class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+            <div>
+                <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Yield Gap Production</h4>
+                <span class="text-[9px] text-slate-400">weight 100% (Output)</span>
+            </div>
+            <div class="grid grid-cols-4 gap-0.5 my-2 text-center">
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Budget</span>
+                    <strong class="text-[10px] font-black text-slate-800">{{ yieldData.budget }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">BBC</span>
+                    <strong class="text-[10px] font-black text-slate-800">{{ yieldData.bbc }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Actual</span>
+                    <strong class="text-[10px] font-black text-slate-800">{{ yieldData.actual }}</strong>
+                </div>
+                <div>
+                    <span class="text-[8px] text-slate-400 block">Ach.</span>
+                    <strong class="text-[10px] font-black text-[#F59E0B]">{{ yieldData.ach }}</strong>
+                </div>
+            </div>
+            <div class="text-[8px] text-slate-400">t/ha YTD &middot; BMP block ach.: {{ yieldData.bmpBlockAch }}</div>
+        </div>
+
+    </div>
 </template>

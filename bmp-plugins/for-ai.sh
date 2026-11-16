@@ -3,7 +3,7 @@ mkdir -p FOR-AI && \
 cp \
    package.json \
    src/style.css \
-   src/components/PluginLayout.vue \
+   src/components/PluginCardLayout.vue \
    src/composables/useTabData.js \
    src/composables/useTableauData.js \
    src/utils/tabHelpers.js \

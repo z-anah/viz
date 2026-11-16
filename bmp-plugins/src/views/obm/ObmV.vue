@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import PluginLayout from '@/components/PluginLayout.vue'
+import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
 const loading = ref(true)
@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="High / Mid / Low by Region · TM"
+    <PluginCardLayout :loading="loading" :error="error" title="High / Mid / Low by Region · TM"
         bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-v" />
 
@@ -166,31 +166,31 @@ onBeforeUnmount(() => {
                     <div class="grid grid-cols-3 gap-2">
                         <div class="flex items-center justify-between bg-[#D1FAE5] p-2 rounded border border-[#10B981]">
                             <span class="text-xs font-black text-[#006D65]">{{ reg.highCount }}/{{ reg.total
-                                }}</span>
+                            }}</span>
                             <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">{{ reg.highPct
-                                }}%</span>
+                            }}%</span>
                             <span class="text-[10px] font-bold text-[#EF4444]"
                                 v-if="reg.highDiff && reg.highDiff.startsWith('-')">{{ reg.highDiff }}</span>
                             <span class="text-[10px] font-bold text-[#10B981]" v-else-if="reg.highDiff">{{ reg.highDiff
-                                }}</span>
+                            }}</span>
                         </div>
                         <div class="flex items-center justify-between bg-[#FEF3C7] p-2 rounded border border-[#F59E0B]">
                             <span class="text-xs font-black text-[#B45309]">{{ reg.midCount }}/{{ reg.total
-                            }}</span>
+                                }}</span>
                             <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">{{ reg.midPct
-                            }}%</span>
+                                }}%</span>
                             <span class="text-[10px] font-bold text-[#10B981]"
                                 v-if="reg.midDiff && reg.midDiff.startsWith('+')">{{ reg.midDiff }}</span>
                             <span class="text-[10px] font-bold text-[#EF4444]"
                                 v-else-if="reg.midDiff && reg.midDiff.startsWith('-')">{{ reg.midDiff }}</span>
                             <span class="text-[10px] font-bold text-slate-500" v-else-if="reg.midDiff">{{ reg.midDiff
-                                }}</span>
+                            }}</span>
                         </div>
                         <div class="flex items-center justify-between bg-[#FEE2E2] p-2 rounded border border-[#EF4444]">
                             <span class="text-xs font-black text-[#B91C1C]">{{ reg.lowCount }}/{{ reg.total
-                            }}</span>
+                                }}</span>
                             <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">{{ reg.lowPct
-                            }}%</span>
+                                }}%</span>
                             <span class="text-[10px] font-bold text-[#EF4444]"
                                 v-if="reg.lowDiff && reg.lowDiff.startsWith('-')">{{ reg.lowDiff }}</span>
                             <span class="text-[10px] font-bold text-[#10B981]"
@@ -207,5 +207,5 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </div>
-    </PluginLayout>
+    </PluginCardLayout>
 </template>

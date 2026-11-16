@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import PluginLayout from '@/components/PluginLayout.vue'
+import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
 const loading = ref(true)
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginLayout :loading="loading" :error="error" title="Major Improvement Opportunity"
+    <PluginCardLayout :loading="loading" :error="error" title="Major Improvement Opportunity"
         bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/ga-iii" />
 
@@ -161,5 +161,5 @@ onBeforeUnmount(() => {
                 Gap = actual vs budget per category (Workforce, Manuring, OMS, SAP) · example figures for the mock-up.
             </div>
         </div>
-    </PluginLayout>
+    </PluginCardLayout>
 </template>
