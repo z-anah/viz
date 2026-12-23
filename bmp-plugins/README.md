@@ -43,3 +43,5 @@ I created vue project with pnpm to create tableau plugins
 # question
 
 how to add lib of tableau so it can read the trex or something like that.
+
+pnpm run dev

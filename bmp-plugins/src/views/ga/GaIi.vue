@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
                         <tbody class="divide-y divide-[#E2E8F0]">
                             <tr v-for="item in topDelayedActivities" :key="item.activity" class="hover:bg-[#F8FAFC]">
                                 <td class="p-2 font-bold text-slate-800">{{ item.activity }}</td>
-                                <td class="p-2 text-center font-bold text-[#EF4444]">{{ item.delay }}</td>
+                                <td class="p-2 text-center font-bold text-[#C85A32]">{{ item.delay }}</td>
                             </tr>
                         </tbody>
                     </table>

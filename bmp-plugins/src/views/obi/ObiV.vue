@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import Chart from 'chart.js/auto'
 import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
@@ -7,54 +8,144 @@ const loading = ref(true)
 const error = ref('')
 const isTableauMode = ref(false)
 
-const requiredMarks = [
-    { fieldName: 'Nama Estate', target: 'Dimension', description: 'Estate identification' },
-    { fieldName: 'Cf Month', target: 'Dimension', description: 'Monthly timeline' },
-    { fieldName: 'Cf Bmp Score', target: 'Measure', description: 'BMP evaluation score' }
-]
+const chartDataValues = ref({
+    labels: [],
+    datasets: []
+})
+const hasChartData = computed(() => chartDataValues.value.labels.length > 0 && chartDataValues.value.datasets.length > 0)
 
+const columnNames = {
+    area: 'Area',
+    region: 'Cf Region Standardized',
+    month: 'MONTH(Bulan)',
+    score: 'AGG(Cf I7 BMP Score Area)'
+}
+
+const requiredMarks = Object.values(columnNames).map(fieldName => ({ fieldName }))
+
+const chartCanvas = ref(null)
+let chartInstance = null
 let worksheet = null
 let eventHandler = null
-const chartInstance = ref(null)
+
+async function renderChart() {
+    await nextTick()
+
+    if (chartInstance) {
+        chartInstance.destroy()
+        chartInstance = null
+    }
+
+    if (!chartCanvas.value) return
+
+    chartInstance = new Chart(chartCanvas.value, {
+        type: 'bar',
+        data: {
+            labels: chartDataValues.value.labels,
+            datasets: chartDataValues.value.datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: { font: { size: 9 }, boxWidth: 10 }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: (context) => {
+                            const val = context.raw
+                            return `${context.dataset.label}: ${val !== null && val !== undefined ? val.toFixed(2) : '-'}`
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: hasChartData.value,
+                    // Empty state: fixed 50%–100% axis (values are fractions)
+                    ...(hasChartData.value ? {} : { min: 0.5, max: 1 }),
+                    ticks: {
+                        font: { size: 8 },
+                        ...(hasChartData.value ? {} : { stepSize: 0.25, callback: (value) => (value * 100).toFixed(0) + '%' })
+                    },
+                    grid: { color: '#F1F5F9' }
+                },
+                x: {
+                    ticks: { font: { size: 8 }, maxRotation: 45, minRotation: 0 },
+                    grid: { display: false }
+                }
+            }
+        }
+    })
+}
 
 function processTableauData(table) {
     const columns = table.columns || []
     const data = table.data || []
 
+    chartDataValues.value = { labels: [], datasets: [] }
+
     if (data.length === 0) return
 
-    const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-    const estateIdx = colNames.findIndex(c => /nama estate|estate/i.test(c))
-    const monthIdx = colNames.findIndex(c => /month|date/i.test(c))
-    const scoreIdx = colNames.findIndex(c => /score|bmp score/i.test(c))
+    const findColIdx = name => columns.findIndex(c => (c.fieldName ?? c.caption) === name)
 
-    const estateSet = new Set()
-    const rawDataMap = {}
+    const areaColIdx = findColIdx(columnNames.area)
+    const monthColIdx = findColIdx(columnNames.month)
+    const scoreColIdx = findColIdx(columnNames.score)
+
+    const areasSet = new Set()
+    const monthsSet = new Set()
+    const scoreMap = new Map()
 
     data.forEach(row => {
-        const estate = estateIdx >= 0 && row[estateIdx] ? String(row[estateIdx].formattedValue ?? row[estateIdx].value) : 'Estate'
-        const month = monthIdx >= 0 && row[monthIdx] ? String(row[monthIdx].formattedValue ?? row[monthIdx].value) : 'Jun'
-        const score = scoreIdx >= 0 && row[scoreIdx] ? Number(row[scoreIdx].value ?? row[scoreIdx].formattedValue) * 100 : 0
+        const areaVal = areaColIdx >= 0 && row[areaColIdx] ? (row[areaColIdx].formattedValue ?? row[areaColIdx].value) : null
+        const monthVal = monthColIdx >= 0 && row[monthColIdx] ? (row[monthColIdx].value ?? row[monthColIdx].formattedValue) : null
+        const scoreVal = scoreColIdx >= 0 && row[scoreColIdx] ? (row[scoreColIdx].value ?? row[scoreColIdx].formattedValue) : null
 
-        estateSet.add(estate)
-        if (!rawDataMap[estate]) rawDataMap[estate] = {}
-        rawDataMap[estate][month] = score
+        if (areaVal) {
+            const areaName = String(areaVal).trim()
+            areasSet.add(areaName)
+
+            let monthKey = 'Unknown'
+            if (monthVal) {
+                const dateObj = new Date(monthVal)
+                if (!isNaN(dateObj.getTime())) {
+                    monthKey = dateObj.toLocaleString('en-US', { month: 'short', year: 'numeric' })
+                } else {
+                    monthKey = String(monthVal).trim()
+                }
+            }
+            monthsSet.add(monthKey)
+
+            const numScore = Number(scoreVal)
+            scoreMap.set(`${areaName}_${monthKey}`, !isNaN(numScore) ? numScore : null)
+        }
     })
 
-    const labels = Array.from(estateSet)
-    if (labels.length === 0) return
+    const labels = Array.from(areasSet).sort()
+    const months = Array.from(monthsSet).sort((a, b) => new Date(a) - new Date(b))
 
-    const junData = labels.map(e => rawDataMap[e]['Jun'] ?? 55)
-    const julData = labels.map(e => rawDataMap[e]['Jul'] ?? 80)
-    const augData = labels.map(e => rawDataMap[e]['Aug'] ?? 85)
+    const palette = ['#D1FAE5', '#00D0BC', '#006D65', '#10B981', '#F59E0B', '#EF4444']
 
-    if (chartInstance.value) {
-        chartInstance.value.data.labels = labels
-        chartInstance.value.data.datasets[0].data = junData
-        chartInstance.value.data.datasets[1].data = julData
-        chartInstance.value.data.datasets[2].data = augData
-        chartInstance.value.update()
-    }
+    const datasets = months.map((month, idx) => {
+        const dataVals = labels.map(area => {
+            const val = scoreMap.get(`${area}_${month}`)
+            return val !== undefined ? val : null
+        })
+
+        return {
+            label: month,
+            data: dataVals,
+            backgroundColor: palette[idx % palette.length],
+            barPercentage: 0.7,
+            categoryPercentage: 0.7
+        }
+    })
+
+    chartDataValues.value = { labels, datasets }
 }
 
 async function refreshTableauData() {
@@ -63,39 +154,17 @@ async function refreshTableauData() {
         const table = await worksheet.getSummaryDataAsync()
         processTableauData(table)
         loading.value = false
+        await renderChart()
         error.value = ''
     } catch (err) {
-        error.value = `Error loading Tableau data: ${err?.message || err}`
+        const errMsg = err?.message || err?.toString() || 'Unknown error'
+        error.value = `Error loading Tableau data: ${errMsg}`
         loading.value = false
     }
 }
 
 onMounted(async () => {
     await nextTick()
-
-    const ctx = document.getElementById('immatureScoreChart')
-    if (ctx && typeof Chart !== 'undefined') {
-        chartInstance.value = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: ['Gading Jaya', 'Hikmah Satu', 'Hikmah Dua', 'Sumber Sawit', 'IPBS', 'Sungai Sagu', 'Belida', 'Waringin'],
-                datasets: [
-                    { label: 'Jun', data: [55, 55, 48, 52, 50, 52, 45, 45], backgroundColor: '#D1FAE5', barPercentage: 0.6, categoryPercentage: 0.6 },
-                    { label: 'Jul', data: [87.4, 96.7, 77.2, 80.1, 81.0, 78.7, 87.5, 76.4], backgroundColor: '#00D0BC', barPercentage: 0.6, categoryPercentage: 0.6 },
-                    { label: 'Aug', data: [99.3, 95.2, 86.0, 84.6, 81.8, 80.2, 78.8, 75.6], backgroundColor: '#006D65', barPercentage: 0.6, categoryPercentage: 0.6 }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { min: 40, max: 100, ticks: { font: { size: 8 } }, grid: { color: '#F1F5F9' } },
-                    x: { ticks: { font: { size: 8 }, maxRotation: 45, minRotation: 45 }, grid: { display: false } }
-                }
-            }
-        })
-    }
 
     const hasTableauExtensions = typeof window !== 'undefined' &&
         window.tableau?.extensions &&
@@ -111,7 +180,7 @@ onMounted(async () => {
     try {
         isTableauMode.value = true
         await window.tableau.extensions.initializeAsync()
-        await new Promise(resolve => setTimeout(resolve, 300))
+        await new Promise(resolve => setTimeout(resolve, 500))
 
         const dashboard = window.tableau.extensions.dashboardContent?.dashboard
         if (dashboard) {
@@ -127,10 +196,11 @@ onMounted(async () => {
             worksheet.addEventListener(window.tableau.TableauEventType.SummaryDataChanged, eventHandler)
             await refreshTableauData()
         } else {
-            loading.value = false
+            throw new Error('No Tableau worksheet connected.')
         }
     } catch (err) {
         isTableauMode.value = false
+        error.value = ''
         loading.value = false
     }
 })
@@ -139,21 +209,27 @@ onBeforeUnmount(() => {
     if (worksheet && eventHandler && window.tableau?.TableauEventType) {
         worksheet.removeEventListener(window.tableau.TableauEventType.SummaryDataChanged, eventHandler)
     }
-    if (chartInstance.value) {
-        chartInstance.value.destroy()
+    if (chartInstance) {
+        chartInstance.destroy()
     }
 })
 </script>
 
 <template>
-    <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white">
-        <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obi-v" />
+    <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM per Region–Area" bgClass="bg-white">
+        <!-- Reusable Required Marks Component for Fallback/Standalone Mode -->
+        <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-vii" />
 
-        <div v-else class="bg-white p-4 shadow-2xs grid grid-rows-[auto_1fr] w-full h-full">
-            <h3 class="text-[11px] font-bold text-[#00463E] uppercase mb-1">BMP Score TBM per estate &middot;
-                Jun&ndash;Aug</h3>
-            <div class="grid grid-rows-[1fr] relative min-h-0">
-                <canvas id="immatureScoreChart"></canvas>
+        <!-- Active Tableau Mode View -->
+        <div v-else class="flex flex-col justify-between h-full w-full p-4 box-border overflow-hidden">
+            <div class="flex items-center justify-between mb-2 min-w-0">
+                <h3 class="text-[11px] font-bold text-[#00463E] uppercase">
+                    BMP Score TBM per Region–Area
+                </h3>
+            </div>
+
+            <div class="flex-1 relative min-h-0 w-full h-full">
+                <canvas ref="chartCanvas"></canvas>
             </div>
         </div>
     </PluginCardLayout>

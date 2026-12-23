@@ -17,6 +17,5 @@ cp \
 rm -rf FOR-AI && \
 mkdir -p FOR-AI && \
 cp \
-   src/views/obm/ObmViii.vue \
-   src/views/template/TemplateIBarChart.vue \
+   src/views/obm/ObmIi.vue \
    FOR-AI/

@@ -8,14 +8,15 @@ const error = ref('')
 const isTableauMode = ref(false)
 
 const regionBreakdown = ref([
-    { name: 'Sumatra', total: 13, highCount: 7, highPct: 54, highDiff: '-1', midCount: 2, midPct: 15, midDiff: '+1', lowCount: 4, lowPct: 31, lowDiff: '', highBar: 54, midBar: 15, lowBar: 31 },
-    { name: 'Kalimantan', total: 12, highCount: 2, highPct: 17, highDiff: '+1', midCount: 3, midPct: 25, midDiff: '-1', lowCount: 7, lowPct: 58, lowDiff: '', highBar: 17, midBar: 25, lowBar: 58 }
+    { name: 'Sumatra', total: null, highCount: null, highPct: null, highDiff: null, midCount: null, midPct: null, midDiff: null, lowCount: null, lowPct: null, lowDiff: null, highBar: 0, midBar: 0, lowBar: 0 },
+    { name: 'Kalimantan', total: null, highCount: null, highPct: null, highDiff: null, midCount: null, midPct: null, midDiff: null, lowCount: null, lowPct: null, lowDiff: null, highBar: 0, midBar: 0, lowBar: 0 }
 ])
 
 const requiredMarks = [
     { fieldName: 'Cf Region', target: 'Dimension', description: 'Region name (Sumatra / Kalimantan)' },
-    { fieldName: 'Nama Estate', target: 'Dimension', description: 'Estate level granularity' },
-    { fieldName: 'Cf Estate Score LOD', target: 'Measure', description: 'Estate score for classification' }
+    { fieldName: 'Cf I5 High Count', target: 'Measure', description: 'Count of estates in High category' },
+    { fieldName: 'Cf I5 Mid Count', target: 'Measure', description: 'Count of estates in Mid category' },
+    { fieldName: 'Cf I5 Low Count', target: 'Measure', description: 'Count of estates in Low category' }
 ]
 
 let worksheet = null
@@ -28,64 +29,80 @@ function processTableauData(table) {
     if (data.length === 0) return
 
     const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-    const regionIdx = colNames.findIndex(c => /region|cf region/i.test(c))
-    const estateIdx = colNames.findIndex(c => /estate|nama estate/i.test(c))
-    const scoreIdx = colNames.findIndex(c => /score|lod/i.test(c))
+    const regionIdx = colNames.findIndex(c => /region|cf region|region standard/i.test(c))
+    const highIdx = colNames.findIndex(c => /high count|cf i5 high/i.test(c))
+    const midIdx = colNames.findIndex(c => /mid count|cf i5 mid/i.test(c))
+    const lowIdx = colNames.findIndex(c => /low count|cf i5 low/i.test(c))
+    const totalIdx = colNames.findIndex(c => /total|estates/i.test(c))
 
-    if (regionIdx < 0 && estateIdx < 0) return
-
-    const sumatraEstates = new Map()
-    const kalimantanEstates = new Map()
+    const sumatraData = { high: null, mid: null, low: null, total: null, diffHigh: null, diffMid: null, diffLow: null }
+    const kalimantanData = { high: null, mid: null, low: null, total: null, diffHigh: null, diffMid: null, diffLow: null }
 
     data.forEach(row => {
-        const region = regionIdx >= 0 && row[regionIdx] ? String(row[regionIdx].formattedValue ?? row[regionIdx].value).trim() : 'Sumatra'
-        const estate = estateIdx >= 0 && row[estateIdx] ? String(row[estateIdx].formattedValue ?? row[estateIdx].value).trim() : null
-        const sc = scoreIdx >= 0 && row[scoreIdx] ? Number(row[scoreIdx].value ?? row[scoreIdx].formattedValue) : 0
-        const scoreVal = sc > 1 ? sc / 100 : sc
-
-        if (estate) {
-            const targetMap = /kalimantan/i.test(region) ? kalimantanEstates : sumatraEstates
-            targetMap.set(estate, scoreVal)
+        const getVal = (idx) => {
+            if (idx < 0 || !row[idx]) return null
+            const raw = row[idx].value !== undefined ? row[idx].value : row[idx].formattedValue
+            const num = Number(raw)
+            return !isNaN(num) ? num : null
         }
+
+        const regVal = regionIdx >= 0 && row[regionIdx] ? String(row[regionIdx].formattedValue ?? row[regionIdx].value).trim().toLowerCase() : ''
+
+        // Filter out null, empty, or regions other than Sumatra/Kalimantan
+        if (!regVal || regVal === 'null' || regVal === 'undefined' || (!regVal.includes('sumatera') && !regVal.includes('kalimantan'))) {
+            return
+        }
+
+        const h = getVal(highIdx)
+        const m = getVal(midIdx)
+        const l = getVal(lowIdx)
+        const t = getVal(totalIdx)
+
+        const target = regVal.includes('kalimantan') ? kalimantanData : sumatraData
+        if (h !== null) target.high = h
+        if (m !== null) target.mid = m
+        if (l !== null) target.low = l
+        if (t !== null) target.total = t
     })
 
-    const calcRegionStats = (name, map) => {
-        const total = map.size > 0 ? map.size : (name === 'Sumatra' ? 13 : 12)
-        let high = 0, mid = 0, low = 0
-        map.forEach(score => {
-            if (score >= 0.80) high++
-            else if (score >= 0.75) mid++
-            else low++
-        })
-        if (map.size === 0) {
-            if (name === 'Sumatra') { high = 7; mid = 2; low = 4; }
-            else { high = 2; mid = 3; low = 7; }
+    const buildRegionObj = (name, d) => {
+        const total = d.total !== null ? d.total : ((d.high !== null || d.mid !== null || d.low !== null) ? (Number(d.high || 0) + Number(d.mid || 0) + Number(d.low || 0)) : null)
+        const highCount = d.high
+        const midCount = d.mid
+        const lowCount = d.low
+
+        let highPct = null, midPct = null, lowPct = null, highBar = 0, midBar = 0, lowBar = 0
+
+        if (total && total > 0) {
+            highPct = highCount !== null ? Math.round((highCount / total) * 100) : null
+            midPct = midCount !== null ? Math.round((midCount / total) * 100) : null
+            lowPct = lowCount !== null ? Math.max(0, 100 - (highPct || 0) - (midPct || 0)) : null
+            highBar = highPct || 0
+            midBar = midPct || 0
+            lowBar = lowPct || 0
         }
-        const highPct = Math.round((high / total) * 100)
-        const midPct = Math.round((mid / total) * 100)
-        const lowPct = Math.max(0, 100 - highPct - midPct)
 
         return {
             name,
             total,
-            highCount: high,
+            highCount,
             highPct,
-            highDiff: name === 'Sumatra' ? '-1' : '+1',
-            midCount: mid,
+            highDiff: d.diffHigh,
+            midCount,
             midPct,
-            midDiff: name === 'Sumatra' ? '+1' : '-1',
-            lowCount: low,
+            midDiff: d.diffMid,
+            lowCount,
             lowPct,
-            lowDiff: '',
-            highBar: highPct,
-            midBar: midPct,
-            lowBar: lowPct
+            lowDiff: d.diffLow,
+            highBar,
+            midBar,
+            lowBar
         }
     }
 
     regionBreakdown.value = [
-        calcRegionStats('Sumatra', sumatraEstates),
-        calcRegionStats('Kalimantan', kalimantanEstates)
+        buildRegionObj('Sumatra', sumatraData),
+        buildRegionObj('Kalimantan', kalimantanData)
     ]
 }
 
@@ -141,7 +158,6 @@ onMounted(async () => {
     } catch (err) {
         isTableauMode.value = false
         error.value = ''
-        loading.value = false
     }
 })
 
@@ -164,37 +180,50 @@ onBeforeUnmount(() => {
                 <div v-for="reg in regionBreakdown" :key="reg.name" class="space-y-2">
                     <div class="text-[10px] font-bold text-[#00463E]">{{ reg.name }}</div>
                     <div class="grid grid-cols-3 gap-2">
+                        <!-- High Box -->
                         <div class="flex items-center justify-between bg-[#D1FAE5] p-2 rounded border border-[#10B981]">
-                            <span class="text-xs font-black text-[#006D65]">{{ reg.highCount }}/{{ reg.total
-                            }}</span>
-                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">{{ reg.highPct
-                            }}%</span>
-                            <span class="text-[10px] font-bold text-[#EF4444]"
-                                v-if="reg.highDiff && reg.highDiff.startsWith('-')">{{ reg.highDiff }}</span>
-                            <span class="text-[10px] font-bold text-[#10B981]" v-else-if="reg.highDiff">{{ reg.highDiff
-                            }}</span>
+                            <span class="text-xs font-black text-[#006D65]">
+                                {{ reg.highCount !== null ? reg.highCount : '-' }}/{{ reg.total !== null ? reg.total :
+                                    '-' }}
+                            </span>
+                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">
+                                {{ reg.highPct !== null ? reg.highPct + '%' : '-' }}
+                            </span>
+                            <span class="text-[10px] font-bold"
+                                :class="[reg.highDiff && reg.highDiff.startsWith('-') ? 'text-[#EF4444]' : 'text-[#10B981]']"
+                                v-if="reg.highDiff">
+                                {{ reg.highDiff }}
+                            </span>
                         </div>
+                        <!-- Mid Box -->
                         <div class="flex items-center justify-between bg-[#FEF3C7] p-2 rounded border border-[#F59E0B]">
-                            <span class="text-xs font-black text-[#B45309]">{{ reg.midCount }}/{{ reg.total
-                                }}</span>
-                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">{{ reg.midPct
-                                }}%</span>
-                            <span class="text-[10px] font-bold text-[#10B981]"
-                                v-if="reg.midDiff && reg.midDiff.startsWith('+')">{{ reg.midDiff }}</span>
-                            <span class="text-[10px] font-bold text-[#EF4444]"
-                                v-else-if="reg.midDiff && reg.midDiff.startsWith('-')">{{ reg.midDiff }}</span>
-                            <span class="text-[10px] font-bold text-slate-500" v-else-if="reg.midDiff">{{ reg.midDiff
-                            }}</span>
+                            <span class="text-xs font-black text-[#B45309]">
+                                {{ reg.midCount !== null ? reg.midCount : '-' }}/{{ reg.total !== null ? reg.total : '-'
+                                }}
+                            </span>
+                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">
+                                {{ reg.midPct !== null ? reg.midPct + '%' : '-' }}
+                            </span>
+                            <span class="text-[10px] font-bold"
+                                :class="[reg.midDiff && reg.midDiff.startsWith('-') ? 'text-[#EF4444]' : 'text-[#10B981]']"
+                                v-if="reg.midDiff">
+                                {{ reg.midDiff }}
+                            </span>
                         </div>
+                        <!-- Low Box -->
                         <div class="flex items-center justify-between bg-[#FEE2E2] p-2 rounded border border-[#EF4444]">
-                            <span class="text-xs font-black text-[#B91C1C]">{{ reg.lowCount }}/{{ reg.total
-                                }}</span>
-                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">{{ reg.lowPct
-                                }}%</span>
-                            <span class="text-[10px] font-bold text-[#EF4444]"
-                                v-if="reg.lowDiff && reg.lowDiff.startsWith('-')">{{ reg.lowDiff }}</span>
-                            <span class="text-[10px] font-bold text-[#10B981]"
-                                v-else-if="reg.lowDiff && reg.lowDiff.startsWith('+')">{{ reg.lowDiff }}</span>
+                            <span class="text-xs font-black text-[#B91C1C]">
+                                {{ reg.lowCount !== null ? reg.lowCount : '-' }}/{{ reg.total !== null ? reg.total : '-'
+                                }}
+                            </span>
+                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">
+                                {{ reg.lowPct !== null ? reg.lowPct + '%' : '-' }}
+                            </span>
+                            <span class="text-[10px] font-bold"
+                                :class="[reg.lowDiff && reg.lowDiff.startsWith('-') ? 'text-[#EF4444]' : 'text-[#10B981]']"
+                                v-if="reg.lowDiff">
+                                {{ reg.lowDiff }}
+                            </span>
                         </div>
                     </div>
 

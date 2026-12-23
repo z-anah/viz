@@ -8,12 +8,12 @@ const error = ref('')
 const isTableauMode = ref(false)
 
 const kpi = ref({
-    bmpScore: 0,
-    sumatraScore: 0,
-    kalimantanScore: 0,
-    sumatraMoM: '0.0',
-    kalimantanMoM: '0.0',
-    momOverall: '0.0'
+    bmpScore: null,
+    sumatraScore: null,
+    kalimantanScore: null,
+    sumatraMoM: null,
+    kalimantanMoM: null,
+    momOverall: null
 })
 
 const requiredMarks = [
@@ -36,12 +36,12 @@ function processTableauData(table) {
 
     const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
 
-    const bmpIdx = colNames.findIndex(c => /bmp score/i.test(c))
-    const sumatraIdx = colNames.findIndex(c => /sumatra score/i.test(c))
-    const kalimantanIdx = colNames.findIndex(c => /kalimantan score/i.test(c))
-    const sumatraMomIdx = colNames.findIndex(c => /sumatra mom/i.test(c))
-    const kalimantanMomIdx = colNames.findIndex(c => /kalimantan mom/i.test(c))
-    const momOverallIdx = colNames.findIndex(c => /mom overall|mom/i.test(c))
+    const bmpIdx = colNames.findIndex(c => /cf bmp score|bmp score/i.test(c))
+    const sumatraIdx = colNames.findIndex(c => /cf sumatra score|sumatra score/i.test(c))
+    const kalimantanIdx = colNames.findIndex(c => /cf kalimantan score|kalimantan score/i.test(c))
+    const sumatraMomIdx = colNames.findIndex(c => /cf sumatra mom|sumatra mom/i.test(c))
+    const kalimantanMomIdx = colNames.findIndex(c => /cf kalimantan mom|kalimantan mom/i.test(c))
+    const momOverallIdx = colNames.findIndex(c => /cf mom overall|mom overall|mom/i.test(c))
 
     if (data[0]) {
         const row = data[0]
@@ -55,12 +55,12 @@ function processTableauData(table) {
         const overallMom = getVal(momOverallIdx)
 
         kpi.value = {
-            bmpScore: bmp !== null && !isNaN(bmp) ? Number((bmp > 1 ? bmp : bmp * 100).toFixed(1)) : 78.1,
-            sumatraScore: sumatra !== null && !isNaN(sumatra) ? Number((sumatra > 1 ? sumatra : sumatra * 100).toFixed(1)) : 84.2,
-            kalimantanScore: kalimantan !== null && !isNaN(kalimantan) ? Number((kalimantan > 1 ? kalimantan : kalimantan * 100).toFixed(1)) : 73.3,
-            sumatraMoM: sumMom !== null && !isNaN(sumMom) ? sumMom.toFixed(1) : '1.0',
-            kalimantanMoM: kalMom !== null && !isNaN(kalMom) ? kalMom.toFixed(1) : '0.8',
-            momOverall: overallMom !== null && !isNaN(overallMom) ? overallMom.toFixed(1) : '0.5'
+            bmpScore: bmp !== null && !isNaN(bmp) ? Number((bmp > 1 ? bmp : bmp * 100).toFixed(1)) : null,
+            sumatraScore: sumatra !== null && !isNaN(sumatra) ? Number((sumatra > 1 ? sumatra : sumatra * 100).toFixed(1)) : null,
+            kalimantanScore: kalimantan !== null && !isNaN(kalimantan) ? Number((kalimantan > 1 ? kalimantan : kalimantan * 100).toFixed(1)) : null,
+            sumatraMoM: sumMom !== null && !isNaN(sumMom) ? Number(sumMom.toFixed(1)) : null,
+            kalimantanMoM: kalMom !== null && !isNaN(kalMom) ? Number(kalMom.toFixed(1)) : null,
+            momOverall: overallMom !== null && !isNaN(overallMom) ? Number(overallMom.toFixed(1)) : null
         }
     }
 }
@@ -88,14 +88,6 @@ onMounted(async () => {
 
     if (!hasTableauExtensions) {
         isTableauMode.value = false
-        kpi.value = {
-            bmpScore: 78.1,
-            sumatraScore: 84.2,
-            kalimantanScore: 73.3,
-            sumatraMoM: '1.0',
-            kalimantanMoM: '0.8',
-            momOverall: '0.5'
-        }
         loading.value = false
         error.value = ''
         return
@@ -124,14 +116,6 @@ onMounted(async () => {
         }
     } catch (err) {
         isTableauMode.value = false
-        kpi.value = {
-            bmpScore: 78.1,
-            sumatraScore: 84.2,
-            kalimantanScore: 73.3,
-            sumatraMoM: '1.0',
-            kalimantanMoM: '0.8',
-            momOverall: '0.5'
-        }
         error.value = ''
         loading.value = false
     }
@@ -151,19 +135,41 @@ onBeforeUnmount(() => {
         <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
             <div class="text-[11px] font-bold text-[#00463E] uppercase tracking-tight">BMP Score TM</div>
             <div class="flex items-baseline justify-between my-1">
-                <span class="text-3xl font-extrabold text-[#F59E0B] tracking-tight">{{ kpi.bmpScore }}%</span>
+                <span class="text-3xl font-extrabold text-[#F59E0B] tracking-tight">
+                    {{ kpi.bmpScore !== null ? kpi.bmpScore + '%' : '—' }}
+                </span>
                 <div class="text-right space-y-0.5 text-[11px] font-bold">
-                    <div class="text-[#000000]">Sumatra <span class="font-black text-[#006D65] ml-1">{{ kpi.sumatraScore
-                    }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i class="fas fa-caret-up"></i>
-                            {{ kpi.sumatraMoM }}</span></div>
-                    <div class="text-[#000000]">Kalimantan <span class="font-black text-[#006D65] ml-1">{{
-                        kpi.kalimantanScore }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i
-                                class="fas fa-caret-up"></i> {{ kpi.kalimantanMoM }}</span></div>
+                    <div class="text-[#000000]">
+                        Sumatra
+                        <span class="font-black text-[#006D65] ml-1">{{ kpi.sumatraScore !== null ? kpi.sumatraScore +
+                            '%' : '—' }}</span>
+                        <span :class="[kpi.sumatraMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[10px] ml-0.5']"
+                            v-if="kpi.sumatraMoM !== null">
+                            <i :class="[kpi.sumatraMoM < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
+                            Math.abs(kpi.sumatraMoM) }}
+                        </span>
+                    </div>
+                    <div class="text-[#000000]">
+                        Kalimantan
+                        <span class="font-black text-[#006D65] ml-1">{{ kpi.kalimantanScore !== null ?
+                            kpi.kalimantanScore + '%' : '—' }}</span>
+                        <span
+                            :class="[kpi.kalimantanMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[10px] ml-0.5']"
+                            v-if="kpi.kalimantanMoM !== null">
+                            <i :class="[kpi.kalimantanMoM < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
+                                Math.abs(kpi.kalimantanMoM) }}
+                        </span>
+                    </div>
                 </div>
             </div>
             <div class="pt-1.5 border-t border-[#E2E8F0] flex items-center">
-                <span class="text-[10px] font-bold bg-[#D1FAE5] text-[#10B981] px-2 py-0.5 rounded-full"><i
-                        class="fas fa-caret-up"></i> {{ kpi.momOverall }} pp MoM</span>
+                <span
+                    :class="[kpi.momOverall < 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-[#D1FAE5] text-[#10B981]', 'text-[10px] font-bold px-2 py-0.5 rounded-full']"
+                    v-if="kpi.momOverall !== null">
+                    <i :class="[kpi.momOverall < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
+                        Math.abs(kpi.momOverall) }} pp MoM
+                </span>
+                <span class="text-[10px] font-bold text-slate-400" v-else>—</span>
             </div>
         </div>
     </PluginCardLayout>

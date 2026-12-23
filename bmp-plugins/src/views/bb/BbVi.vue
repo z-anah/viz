@@ -9,27 +9,53 @@ const isTableauMode = ref(false)
 
 const yieldRotation = ref({
     blockName: 'Block TT 2007',
-    yield2025: '12.90',
-    yield2026: '13.84',
-    vsBudget2025: '78.7%',
-    vsBudget2026: '84.4%',
+    pyHeader: '2025',
+    ytdHeader: '2026 YTD',
+    yieldPy: '—',
+    yieldYtd: '—',
+    vsBudgetPy: '—',
+    vsBudgetYtd: '—',
     planRounds: 24,
-    rounds2025: 22,
-    rounds2026: 26
+    roundsPy: '—',
+    roundsYtd: '—'
 })
 
 const requiredMarks = [
-    { fieldName: 'Cf Yield Ytd', target: 'Measure', description: 'Yield productivity (t/ha)' },
-    { fieldName: 'Cf Real Vs Budget', target: 'Measure', description: 'Achievement vs budget percentage' }
+    { fieldName: 'Cf Iii6 PY Header', target: 'Detail', description: 'Dynamic previous year label' },
+    { fieldName: 'Cf Iii6 YTD Header', target: 'Detail', description: 'Dynamic current YTD label' },
+    { fieldName: 'AGG(Cf Iii6 Yield PY (t/ha))', target: 'Measure', description: 'Previous year yield (t/ha)' },
+    { fieldName: 'AGG(Cf Iii6 Yield YTD (t/ha))', target: 'Measure', description: 'Current YTD yield (t/ha)' },
+    { fieldName: 'AGG(Cf Iii6 Yield vs Budget PY)', target: 'Measure', description: 'Previous year achievement vs budget' },
+    { fieldName: 'AGG(Cf Iii6 Yield vs Budget YTD)', target: 'Measure', description: 'Current YTD achievement vs budget' },
+    { fieldName: 'AGG(Cf Iii6 Harvest Rounds PY)', target: 'Measure', description: 'Previous year harvest rounds' },
+    { fieldName: 'AGG(Cf Iii6 Harvest Rounds YTD)', target: 'Measure', description: 'Current YTD harvest rounds' }
 ]
 
 let worksheet = null
 let eventHandler = null
 
-function formatNumber(val, decimals = 2) {
+function parseNumber(val) {
+    if (val === null || val === undefined || val === '') return null
     const num = Number(val)
-    if (isNaN(num)) return '0.00'
-    return num.toFixed(decimals)
+    return Number.isFinite(num) ? num : null
+}
+
+function formatYield(val) {
+    const num = parseNumber(val)
+    if (num === null) return '—'
+    return num.toFixed(2)
+}
+
+function formatPercent(val) {
+    const num = parseNumber(val)
+    if (num === null) return '—'
+    return `${(num * 100).toFixed(1)}%`
+}
+
+function formatRounds(val) {
+    const num = parseNumber(val)
+    if (num === null) return '—'
+    return Number.isInteger(num) ? String(num) : num.toFixed(1)
 }
 
 function processTableauData(table) {
@@ -39,30 +65,36 @@ function processTableauData(table) {
     if (data.length === 0) return
 
     const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-    const blockIdx = colNames.findIndex(c => /block|name/i.test(c))
-    const yield26Idx = colNames.findIndex(c => /yield.*2026|yield ytd/i.test(c))
-    const yield25Idx = colNames.findIndex(c => /yield.*2025/i.test(c))
-    const budget26Idx = colNames.findIndex(c => /budget.*2026|real vs budget/i.test(c))
-    const budget25Idx = colNames.findIndex(c => /budget.*2025/i.test(c))
-    const rounds26Idx = colNames.findIndex(c => /rounds.*2026|harvest/i.test(c))
+
+    const blockIdx = colNames.findIndex(c => /kode petak|subblok|blok|block|name/i.test(c))
+    const pyHeaderIdx = colNames.findIndex(c => /py header/i.test(c))
+    const ytdHeaderIdx = colNames.findIndex(c => /ytd header/i.test(c))
+    const yieldPyIdx = colNames.findIndex(c => /yield py/i.test(c))
+    const yieldYtdIdx = colNames.findIndex(c => /yield ytd/i.test(c))
+    const budgetPyIdx = colNames.findIndex(c => /vs budget py/i.test(c))
+    const budgetYtdIdx = colNames.findIndex(c => /vs budget ytd/i.test(c))
+    const roundsPyIdx = colNames.findIndex(c => /harvest rounds py/i.test(c))
+    const roundsYtdIdx = colNames.findIndex(c => /harvest rounds ytd/i.test(c))
 
     const row = data[0] || []
-    const blockVal = blockIdx >= 0 && row[blockIdx] ? (row[blockIdx].formattedValue ?? row[blockIdx].value) : 'Block TT 2007'
-    const y26 = yield26Idx >= 0 && row[yield26Idx] ? Number(row[yield26Idx].value ?? row[yield26Idx].formattedValue) : 13.84
-    const y25 = yield25Idx >= 0 && row[yield25Idx] ? Number(row[yield25Idx].value ?? row[yield25Idx].formattedValue) : 12.90
-    const b26 = budget26Idx >= 0 && row[budget26Idx] ? Number(row[budget26Idx].value ?? row[budget26Idx].formattedValue) : 0.844
-    const b25 = budget25Idx >= 0 && row[budget25Idx] ? Number(row[budget25Idx].value ?? row[budget25Idx].formattedValue) : 0.787
-    const r26 = rounds26Idx >= 0 && row[rounds26Idx] ? Number(row[rounds26Idx].value ?? row[rounds26Idx].formattedValue) : 26
+    const getRaw = (idx) => (idx >= 0 && row[idx] ? (row[idx].value ?? row[idx].formattedValue ?? null) : null)
+    const getStr = (idx) => (idx >= 0 && row[idx] ? String(row[idx].formattedValue ?? row[idx].value ?? '').trim() : '')
+
+    const blockVal = getStr(blockIdx) || 'Block TT 2007'
+    const pyHeaderVal = getStr(pyHeaderIdx) || 'PY'
+    const ytdHeaderVal = getStr(ytdHeaderIdx) || 'YTD'
 
     yieldRotation.value = {
         blockName: blockVal,
-        yield2025: formatNumber(y25, 2),
-        yield2026: formatNumber(y26, 2),
-        vsBudget2025: `${formatNumber(b25 * 100, 1)}%`,
-        vsBudget2026: `${formatNumber(b26 * 100, 1)}%`,
+        pyHeader: pyHeaderVal,
+        ytdHeader: ytdHeaderVal,
+        yieldPy: formatYield(getRaw(yieldPyIdx)),
+        yieldYtd: formatYield(getRaw(yieldYtdIdx)),
+        vsBudgetPy: formatPercent(getRaw(budgetPyIdx)),
+        vsBudgetYtd: formatPercent(getRaw(budgetYtdIdx)),
         planRounds: 24,
-        rounds2025: 22,
-        rounds2026: r26
+        roundsPy: formatRounds(getRaw(roundsPyIdx)),
+        roundsYtd: formatRounds(getRaw(roundsYtdIdx))
     }
 }
 
@@ -132,37 +164,36 @@ onBeforeUnmount(() => {
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/bb-vi" />
 
         <div v-else
-            class="bg-white p-3 shadow-2xs grid grid-rows-[auto_1fr] w-full h-full bg-white border border-[#006D65] rounded-md">
+            class="bg-white p-3 shadow-2xs grid grid-rows-[auto_1fr] w-full h-full border border-[#006D65] rounded-md">
             <div class="flex items-center space-x-2 mb-2">
                 <span class="bg-[#00463E] text-white text-[9px] font-black px-2 py-0.5 rounded-full">Yield</span>
                 <h4 class="text-xs font-black text-[#00463E]">Yield &amp; Rotation (t/ha)</h4>
             </div>
             <div class="border border-[#E2E8F0] rounded overflow-hidden">
-                <table class="w-full text-left border-collapse text-[10px]">
+                <table class="w-full text-left border-collapse text-[9px]">
                     <thead class="bg-[#00463E] text-white">
                         <tr>
                             <th class="p-1.5 font-bold w-[40%]">{{ yieldRotation.blockName }}</th>
-                            <th class="p-1.5 font-bold text-center">2025</th>
-                            <th class="p-1.5 font-bold text-center">2026 YTD</th>
+                            <th class="p-1.5 font-bold text-center">{{ yieldRotation.pyHeader }}</th>
+                            <th class="p-1.5 font-bold text-center">{{ yieldRotation.ytdHeader }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#E2E8F0]">
                         <tr>
                             <td class="p-1.5 text-slate-800 font-medium">Yield (t/ha)</td>
-                            <td class="p-1.5 text-center text-slate-600">{{ yieldRotation.yield2025 }}</td>
-                            <td class="p-1.5 text-center font-black text-[#006D65]">{{ yieldRotation.yield2026 }}</td>
+                            <td class="p-1.5 text-center text-slate-600">{{ yieldRotation.yieldPy }}</td>
+                            <td class="p-1.5 text-center font-black text-[#006D65]">{{ yieldRotation.yieldYtd }}</td>
                         </tr>
                         <tr>
                             <td class="p-1.5 text-slate-800 font-medium">Yield vs budget</td>
-                            <td class="p-1.5 text-center text-slate-600">{{ yieldRotation.vsBudget2025 }}</td>
-                            <td class="p-1.5 text-center font-black text-[#006D65]">{{ yieldRotation.vsBudget2026 }}
-                            </td>
+                            <td class="p-1.5 text-center text-slate-600">{{ yieldRotation.vsBudgetPy }}</td>
+                            <td class="p-1.5 text-center font-black text-[#006D65]">{{ yieldRotation.vsBudgetYtd }}</td>
                         </tr>
                         <tr>
                             <td class="p-1.5 text-slate-800 font-medium">Harvest rounds (plan {{
                                 yieldRotation.planRounds }})</td>
-                            <td class="p-1.5 text-center text-slate-600">{{ yieldRotation.rounds2025 }}</td>
-                            <td class="p-1.5 text-center font-black text-[#006D65]">{{ yieldRotation.rounds2026 }}</td>
+                            <td class="p-1.5 text-center text-slate-600">{{ yieldRotation.roundsPy }}</td>
+                            <td class="p-1.5 text-center font-black text-[#006D65]">{{ yieldRotation.roundsYtd }}</td>
                         </tr>
                     </tbody>
                 </table>

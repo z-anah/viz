@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
@@ -7,16 +7,25 @@ const loading = ref(true)
 const error = ref('')
 const isTableauMode = ref(false)
 
-const yieldStatus = ref({
+const statusCounts = ref({
     onTrack: 0,
     atRisk: 0,
-    below: 0
+    below: 0,
+    total: 0
 })
 
 const requiredMarks = [
-    { fieldName: 'Nama Estate', target: 'Dimension (Estate Name)', description: 'Estate level granularity' },
-    { fieldName: 'Cf Real Vs Budget', target: 'Measure / Status Flag', description: 'Yield performance against budget (≥100% On Track, 85–99% At Risk, <85% Below)' }
+    { fieldName: 'Cf I4 Yield Status', target: 'Dimension / Detail', description: 'On Track | At Risk | Below' },
+    { fieldName: 'Cf I4 Estate Count', target: 'Measure', description: 'Distinct estate count per status' },
+    { fieldName: 'Cf I4 Yield Actual YTD', target: 'Measure', description: 'Yield YTD actual (t/ha)' },
+    { fieldName: 'Cf I4 Yield Budget YTD', target: 'Measure', description: 'Budget YTD (t/ha)' },
+    { fieldName: 'Cf I4 Yield Achievement vs Budget (%)', target: 'Measure', description: 'Realization vs Budget ratio (%)' }
 ]
+
+const totalEstates = computed(() => {
+    const sum = statusCounts.value.onTrack + statusCounts.value.atRisk + statusCounts.value.below
+    return sum > 0 ? sum : statusCounts.value.total
+})
 
 let worksheet = null
 let eventHandler = null
@@ -25,72 +34,32 @@ function processTableauData(table) {
     const columns = table.columns || []
     const data = table.data || []
 
-    if (data.length === 0) return
-
-    const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-
-    const estateColIdx = colNames.findIndex(c => /estate/i.test(c))
-    const statusColIdx = colNames.findIndex(c => /status|flag|track|risk/i.test(c))
-    const realVsBudgetColIdx = colNames.findIndex(c => /real.*budget|achievement|yield.*ratio/i.test(c))
-
-    const onTrackCountColIdx = colNames.findIndex(c => /on track count/i.test(c))
-    const atRiskCountColIdx = colNames.findIndex(c => /at risk count/i.test(c))
-    const belowCountColIdx = colNames.findIndex(c => /below.*count/i.test(c))
-
-    if (onTrackCountColIdx >= 0 || atRiskCountColIdx >= 0 || belowCountColIdx >= 0) {
-        if (data[0]) {
-            if (onTrackCountColIdx >= 0 && data[0][onTrackCountColIdx]) {
-                yieldStatus.value.onTrack = Number(data[0][onTrackCountColIdx].value ?? data[0][onTrackCountColIdx].formattedValue) || 0
-            }
-            if (atRiskCountColIdx >= 0 && data[0][atRiskCountColIdx]) {
-                yieldStatus.value.atRisk = Number(data[0][atRiskCountColIdx].value ?? data[0][atRiskCountColIdx].formattedValue) || 0
-            }
-            if (belowCountColIdx >= 0 && data[0][belowCountColIdx]) {
-                yieldStatus.value.below = Number(data[0][belowCountColIdx].value ?? data[0][belowCountColIdx].formattedValue) || 0
-            }
-        }
+    const counts = { onTrack: 0, atRisk: 0, below: 0, total: 0 }
+    if (data.length === 0) {
+        statusCounts.value = counts
         return
     }
 
-    const estateMap = new Map()
+    const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
+    const statusIdx = colNames.findIndex(c => /yield status/i.test(c))
+    const countIdx = colNames.findIndex(c => /estate count/i.test(c))
 
-    data.forEach(row => {
-        const estateName = estateColIdx >= 0 && row[estateColIdx] ? (row[estateColIdx].formattedValue ?? row[estateColIdx].value) : null
-        const statusVal = statusColIdx >= 0 && row[statusColIdx] ? (row[statusColIdx].formattedValue ?? row[statusColIdx].value) : null
-        const ratioVal = realVsBudgetColIdx >= 0 && row[realVsBudgetColIdx] ? Number(row[realVsBudgetColIdx].value ?? row[realVsBudgetColIdx].formattedValue) : null
+    for (const row of data) {
+        const rawStatus = statusIdx >= 0 && row[statusIdx]
+            ? String(row[statusIdx].formattedValue ?? row[statusIdx].value ?? '').trim().toLowerCase()
+            : ''
+        const rawCount = countIdx >= 0 && row[countIdx]
+            ? Number(row[countIdx].value ?? row[countIdx].formattedValue)
+            : 0
+        const count = Number.isFinite(rawCount) ? rawCount : 0
 
-        const key = estateName || `row_${Math.random()}`
-
-        let category = 'below'
-        if (statusVal) {
-            const s = String(statusVal).toLowerCase()
-            if (s.includes('track') || s.includes('high')) category = 'onTrack'
-            else if (s.includes('risk') || s.includes('mid')) category = 'atRisk'
-            else category = 'below'
-        } else if (ratioVal !== null && !isNaN(ratioVal)) {
-            if (ratioVal >= 1.0) category = 'onTrack'
-            else if (ratioVal >= 0.85) category = 'atRisk'
-            else category = 'below'
-        }
-
-        estateMap.set(key, category)
-    })
-
-    let countOnTrack = 0
-    let countAtRisk = 0
-    let countBelow = 0
-
-    estateMap.forEach(cat => {
-        if (cat === 'onTrack') countOnTrack++
-        else if (cat === 'atRisk') countAtRisk++
-        else countBelow++
-    })
-
-    yieldStatus.value = {
-        onTrack: countOnTrack,
-        atRisk: countAtRisk,
-        below: countBelow
+        if (rawStatus === 'on track') counts.onTrack += count
+        else if (rawStatus === 'at risk') counts.atRisk += count
+        else if (rawStatus === 'below') counts.below += count
+        else counts.total += count
     }
+
+    statusCounts.value = counts
 }
 
 async function refreshTableauData() {
@@ -116,7 +85,6 @@ onMounted(async () => {
 
     if (!hasTableauExtensions) {
         isTableauMode.value = false
-        yieldStatus.value = { onTrack: 12, atRisk: 7, below: 6 }
         loading.value = false
         error.value = ''
         return
@@ -145,7 +113,6 @@ onMounted(async () => {
         }
     } catch (err) {
         isTableauMode.value = false
-        yieldStatus.value = { onTrack: 12, atRisk: 7, below: 6 }
         error.value = ''
         loading.value = false
     }
@@ -161,22 +128,28 @@ onBeforeUnmount(() => {
 <template>
     <PluginCardLayout :loading="loading" :error="error" title="Yield Status (estates)"
         bgClass="bg-white text-slate-800">
-        <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-i" />
+        <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-iv" />
 
         <div v-else class="p-3 shadow-2xs flex flex-col justify-between w-full h-full">
             <div class="text-[11px] font-bold text-[#00463E] uppercase tracking-tight">Yield Status (estates)</div>
             <div class="grid grid-cols-3 gap-2 my-2 text-center">
                 <div class="bg-[#D1FAE5] p-1.5 rounded border border-[#10B981]">
                     <div class="text-[10px] font-bold text-[#00463E]">On Track</div>
-                    <div class="text-xl font-black text-[#006D65] leading-none mt-1">{{ yieldStatus.onTrack }}</div>
+                    <div class="text-xl font-black text-[#006D65] leading-none mt-1">
+                        {{ statusCounts.onTrack !== null ? statusCounts.onTrack : '-' }}
+                    </div>
                 </div>
                 <div class="bg-[#FEF3C7] p-1.5 rounded border border-[#F59E0B]">
                     <div class="text-[10px] font-bold text-[#F59E0B]">At Risk</div>
-                    <div class="text-xl font-black text-[#F59E0B] leading-none mt-1">{{ yieldStatus.atRisk }}</div>
+                    <div class="text-xl font-black text-[#F59E0B] leading-none mt-1">
+                        {{ statusCounts.atRisk !== null ? statusCounts.atRisk : '-' }}
+                    </div>
                 </div>
                 <div class="bg-[#FEE2E2] p-1.5 rounded border border-[#EF4444]">
                     <div class="text-[10px] font-bold text-[#EF4444]">Below</div>
-                    <div class="text-xl font-black text-[#EF4444] leading-none mt-1">{{ yieldStatus.below }}</div>
+                    <div class="text-xl font-black text-[#EF4444] leading-none mt-1">
+                        {{ statusCounts.below !== null ? statusCounts.below : '-' }}
+                    </div>
                 </div>
             </div>
             <div class="text-[8px] text-[#00463E]/60">≥100% · 85–99% · &lt; 85% of budget YTD · ton: DIR</div>

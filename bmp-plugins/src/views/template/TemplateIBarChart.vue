@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Chart from 'chart.js/auto'
 import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
@@ -20,14 +20,17 @@ const chartDataValues = ref({
     Dinner: null,
     Snacks: null
 })
+const hasChartData = computed(() => Object.values(chartDataValues.value).some(value => value !== null))
 
-const requiredMarks = [
-    { fieldName: 'Category', target: 'Breakfast, Lunch, Dinner, Snacks', description: 'Dimension for categories' },
-    { fieldName: 'Value', target: 'Numeric Value', description: 'Measure for bar height' },
-    { fieldName: 'Person Name', target: 'Subject Name (e.g. Mike)', description: 'Dimension / Detail' },
-    { fieldName: 'Person Age', target: 'Subject Age (e.g. 8)', description: 'Dimension / Measure' },
-    { fieldName: 'Person Weight', target: 'Subject Weight (e.g. 45)', description: 'Dimension / Measure' }
-]
+const columnNames = {
+    category: 'Category',
+    value: 'SUM(Value)',
+    name: 'Person Name',
+    age: 'SUM(Person Age)',
+    weight: 'SUM(Person Weight)'
+}
+
+const requiredMarks = Object.values(columnNames).map(fieldName => ({ fieldName }))
 
 const chartCanvas = ref(null)
 let chartInstance = null
@@ -36,12 +39,13 @@ let eventHandler = null
 
 async function renderChart() {
     await nextTick()
-    if (!chartCanvas.value) return
 
     if (chartInstance) {
         chartInstance.destroy()
         chartInstance = null
     }
+
+    if (!chartCanvas.value) return
 
     const labels = Object.keys(chartDataValues.value)
     const data = labels.map(label => chartDataValues.value[label] ?? 0)
@@ -101,13 +105,13 @@ function processTableauData(table) {
 
     if (data.length === 0) return
 
-    const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
+    const findColIdx = name => columns.findIndex(c => (c.fieldName ?? c.caption) === name)
 
-    const categoryColIdx = colNames.findIndex(c => /category|meal|habit/i.test(c))
-    const valueColIdx = colNames.findIndex(c => /value|count|intake|amount/i.test(c))
-    const nameColIdx = colNames.findIndex(c => /name|person|subject/i.test(c))
-    const ageColIdx = colNames.findIndex(c => /age/i.test(c))
-    const weightColIdx = colNames.findIndex(c => /weight|kg/i.test(c))
+    const categoryColIdx = findColIdx(columnNames.category)
+    const valueColIdx = findColIdx(columnNames.value)
+    const nameColIdx = findColIdx(columnNames.name)
+    const ageColIdx = findColIdx(columnNames.age)
+    const weightColIdx = findColIdx(columnNames.weight)
 
     data.forEach(row => {
         const catRaw = categoryColIdx >= 0 && row[categoryColIdx] ? (row[categoryColIdx].formattedValue ?? row[categoryColIdx].value) : null
@@ -212,35 +216,39 @@ onBeforeUnmount(() => {
                         {{ personInfo.name ? personInfo.name : '—' }}
                     </div>
                     <div class="text-slate-500">
-                        Age: {{ personInfo.age ? personInfo.age + ' yo' : '_' }} |
-                        Weight: {{ personInfo.weight ? personInfo.weight + ' kg' : '_' }}
+                        Age: {{ personInfo.age ? personInfo.age + ' yo' : '-' }} |
+                        Weight: {{ personInfo.weight ? personInfo.weight + ' kg' : '-' }}
                     </div>
                 </div>
             </div>
 
-            <div class="flex-1 relative min-h-0 w-full h-full my-2">
+            <div v-if="hasChartData" class="flex-1 relative min-h-0 w-full h-full my-2">
                 <canvas ref="chartCanvas"></canvas>
             </div>
+            <div v-else class="flex-1 flex items-center justify-center text-sm text-slate-400">
+                No data available.
+            </div>
 
-            <div class="flex items-center justify-center gap-6 mt-2 pt-2 border-t border-slate-100 text-xs">
+            <div v-if="hasChartData"
+                class="flex items-center justify-center gap-6 mt-2 pt-2 border-t border-slate-100 text-xs">
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
                     <span class="text-slate-600">Breakfast: <strong class="text-slate-900">{{ chartDataValues.Breakfast
-                        ?? '_' }}</strong></span>
+                        ?? '-' }}</strong></span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
-                    <span class="text-slate-600">Lunch: <strong class="text-slate-900">{{ chartDataValues.Lunch ?? '_'
+                    <span class="text-slate-600">Lunch: <strong class="text-slate-900">{{ chartDataValues.Lunch ?? '-'
                             }}</strong></span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
-                    <span class="text-slate-600">Dinner: <strong class="text-slate-900">{{ chartDataValues.Dinner ?? '_'
+                    <span class="text-slate-600">Dinner: <strong class="text-slate-900">{{ chartDataValues.Dinner ?? '-'
                             }}</strong></span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-3 h-3 rounded-full bg-[#006D65]"></span>
-                    <span class="text-slate-600">Snacks: <strong class="text-slate-900">{{ chartDataValues.Snacks ?? '_'
+                    <span class="text-slate-600">Snacks: <strong class="text-slate-900">{{ chartDataValues.Snacks ?? '-'
                             }}</strong></span>
                 </div>
             </div>

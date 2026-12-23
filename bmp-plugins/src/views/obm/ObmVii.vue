@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Chart from 'chart.js/auto'
 import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
@@ -10,16 +10,18 @@ const isTableauMode = ref(false)
 
 const chartDataValues = ref({
     labels: [],
-    jun: [],
-    jul: [],
-    aug: []
+    datasets: []
 })
+const hasChartData = computed(() => chartDataValues.value.labels.length > 0 && chartDataValues.value.datasets.length > 0)
 
-const requiredMarks = [
-    { fieldName: 'Cf Dynamic Granularity', target: 'Dimension', description: 'Region-Area granularity' },
-    { fieldName: 'Periode', target: 'Dimension / Filter', description: 'Month period (Jun, Jul, Aug)' },
-    { fieldName: 'Cf Bmp Score', target: 'Measure', description: 'BMP Score value' }
-]
+const columnNames = {
+    area: 'Area',
+    region: 'Cf Region Standardized',
+    month: 'MONTH(Bulan)',
+    score: 'AGG(Cf I7 BMP Score Area)'
+}
+
+const requiredMarks = Object.values(columnNames).map(fieldName => ({ fieldName }))
 
 const chartCanvas = ref(null)
 let chartInstance = null
@@ -28,49 +30,35 @@ let eventHandler = null
 
 async function renderChart() {
     await nextTick()
-    if (!chartCanvas.value) return
 
     if (chartInstance) {
         chartInstance.destroy()
         chartInstance = null
     }
 
+    if (!chartCanvas.value) return
+
     chartInstance = new Chart(chartCanvas.value, {
         type: 'bar',
         data: {
             labels: chartDataValues.value.labels,
-            datasets: [
-                {
-                    label: 'Jun',
-                    data: chartDataValues.value.jun,
-                    backgroundColor: '#D1FAE5',
-                    barPercentage: 0.7,
-                    categoryPercentage: 0.7
-                },
-                {
-                    label: 'Jul',
-                    data: chartDataValues.value.jul,
-                    backgroundColor: '#00D0BC',
-                    barPercentage: 0.7,
-                    categoryPercentage: 0.7
-                },
-                {
-                    label: 'Aug',
-                    data: chartDataValues.value.aug,
-                    backgroundColor: '#006D65',
-                    barPercentage: 0.7,
-                    categoryPercentage: 0.7
-                }
-            ]
+            datasets: chartDataValues.value.datasets
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { display: false },
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: { font: { size: 9 }, boxWidth: 10 }
+                },
                 tooltip: {
                     callbacks: {
-                        label: (context) => `${context.dataset.label}: ${context.raw}`
+                        label: (context) => {
+                            const val = context.raw
+                            return `${context.dataset.label}: ${val !== null && val !== undefined ? val.toFixed(2) : '-'}`
+                        }
                     }
                 }
             },
@@ -81,7 +69,7 @@ async function renderChart() {
                     grid: { color: '#F1F5F9' }
                 },
                 x: {
-                    ticks: { font: { size: 8 } },
+                    ticks: { font: { size: 8 }, maxRotation: 45, minRotation: 0 },
                     grid: { display: false }
                 }
             }
@@ -93,38 +81,66 @@ function processTableauData(table) {
     const columns = table.columns || []
     const data = table.data || []
 
-    const labelsMap = new Map()
+    chartDataValues.value = { labels: [], datasets: [] }
 
-    if (data.length > 0) {
-        const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-        const granIdx = colNames.findIndex(c => /granularity|region|area|estate|name/i.test(c))
-        const periodIdx = colNames.findIndex(c => /period|month|periode/i.test(c))
-        const scoreIdx = colNames.findIndex(c => /score|bmp|value|sum/i.test(c))
+    if (data.length === 0) return
 
-        data.forEach(row => {
-            const gran = granIdx >= 0 && row[granIdx] ? String(row[granIdx].formattedValue ?? row[granIdx].value) : 'Area'
-            const period = periodIdx >= 0 && row[periodIdx] ? String(row[periodIdx].formattedValue ?? row[periodIdx].value).toLowerCase() : 'jun'
-            const score = scoreIdx >= 0 && row[scoreIdx] ? Number(row[scoreIdx].value ?? row[scoreIdx].formattedValue) : 0
+    const findColIdx = name => columns.findIndex(c => (c.fieldName ?? c.caption) === name)
 
-            if (!labelsMap.has(gran)) {
-                labelsMap.set(gran, { jun: 0, jul: 0, aug: 0 })
+    const areaColIdx = findColIdx(columnNames.area)
+    const monthColIdx = findColIdx(columnNames.month)
+    const scoreColIdx = findColIdx(columnNames.score)
+
+    const areasSet = new Set()
+    const monthsSet = new Set()
+    const scoreMap = new Map()
+
+    data.forEach(row => {
+        const areaVal = areaColIdx >= 0 && row[areaColIdx] ? (row[areaColIdx].formattedValue ?? row[areaColIdx].value) : null
+        const monthVal = monthColIdx >= 0 && row[monthColIdx] ? (row[monthColIdx].value ?? row[monthColIdx].formattedValue) : null
+        const scoreVal = scoreColIdx >= 0 && row[scoreColIdx] ? (row[scoreColIdx].value ?? row[scoreColIdx].formattedValue) : null
+
+        if (areaVal) {
+            const areaName = String(areaVal).trim()
+            areasSet.add(areaName)
+
+            let monthKey = 'Unknown'
+            if (monthVal) {
+                const dateObj = new Date(monthVal)
+                if (!isNaN(dateObj.getTime())) {
+                    monthKey = dateObj.toLocaleString('en-US', { month: 'short', year: 'numeric' })
+                } else {
+                    monthKey = String(monthVal).trim()
+                }
             }
-            const item = labelsMap.get(gran)
-            const val = !isNaN(score) ? score : 0
+            monthsSet.add(monthKey)
 
-            if (/jun|6/i.test(period)) item.jun = val
-            else if (/jul|7/i.test(period)) item.jul = val
-            else if (/aug|8/i.test(period)) item.aug = val
+            const numScore = Number(scoreVal)
+            scoreMap.set(`${areaName}_${monthKey}`, !isNaN(numScore) ? numScore : null)
+        }
+    })
+
+    const labels = Array.from(areasSet).sort()
+    const months = Array.from(monthsSet).sort((a, b) => new Date(a) - new Date(b))
+
+    const palette = ['#D1FAE5', '#00D0BC', '#006D65', '#10B981', '#F59E0B', '#EF4444']
+
+    const datasets = months.map((month, idx) => {
+        const dataVals = labels.map(area => {
+            const val = scoreMap.get(`${area}_${month}`)
+            return val !== undefined ? val : null
         })
-    }
 
-    const labels = Array.from(labelsMap.keys())
-    const jun = labels.map(l => labelsMap.get(l).jun)
-    const jul = labels.map(l => labelsMap.get(l).jul)
-    const aug = labels.map(l => labelsMap.get(l).aug)
+        return {
+            label: month,
+            data: dataVals,
+            backgroundColor: palette[idx % palette.length],
+            barPercentage: 0.7,
+            categoryPercentage: 0.7
+        }
+    })
 
-    chartDataValues.value = { labels, jun, jul, aug }
-    renderChart()
+    chartDataValues.value = { labels, datasets }
 }
 
 async function refreshTableauData() {
@@ -133,6 +149,7 @@ async function refreshTableauData() {
         const table = await worksheet.getSummaryDataAsync()
         processTableauData(table)
         loading.value = false
+        await renderChart()
         error.value = ''
     } catch (err) {
         const errMsg = err?.message || err?.toString() || 'Unknown error'
@@ -151,8 +168,6 @@ onMounted(async () => {
     if (!hasTableauExtensions) {
         isTableauMode.value = false
         loading.value = false
-        chartDataValues.value = { labels: [], jun: [], jul: [], aug: [] }
-        await renderChart()
         error.value = ''
         return
     }
@@ -180,10 +195,8 @@ onMounted(async () => {
         }
     } catch (err) {
         isTableauMode.value = false
-        loading.value = false
-        chartDataValues.value = { labels: [], jun: [], jul: [], aug: [] }
-        await renderChart()
         error.value = ''
+        loading.value = false
     }
 })
 
@@ -198,24 +211,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM per Region–Area"
-        bgClass="bg-white text-slate-800">
+    <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM per Region–Area" bgClass="bg-white">
+        <!-- Reusable Required Marks Component for Fallback/Standalone Mode -->
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-vii" />
 
-        <div v-else class="bg-white p-4 shadow-2xs flex flex-col w-full h-full overflow-hidden">
-            <div class="flex items-center justify-between mb-2">
-                <h3 class="text-[11px] font-bold text-[#00463E] uppercase">BMP Score TM per Region–Area · Jun–Aug</h3>
-                <div class="flex items-center space-x-2 text-[9px] text-[#00463E]/80 font-medium">
-                    <span class="flex items-center"><span
-                            class="w-2 h-2 bg-[#D1FAE5] mr-1 inline-block rounded-xs"></span>Jun</span>
-                    <span class="flex items-center"><span
-                            class="w-2 h-2 bg-[#00D0BC] mr-1 inline-block rounded-xs"></span>Jul</span>
-                    <span class="flex items-center"><span
-                            class="w-2 h-2 bg-[#006D65] mr-1 inline-block rounded-xs"></span>Aug</span>
-                </div>
+        <!-- Active Tableau Mode View -->
+        <div v-else class="flex flex-col justify-between h-full w-full p-4 box-border overflow-hidden">
+            <div class="flex items-center justify-between mb-2 min-w-0">
+                <h3 class="text-[11px] font-bold text-[#00463E] uppercase">
+                    BMP Score TM per Region–Area
+                </h3>
             </div>
-            <div class="flex-1 relative min-h-0 w-full h-full">
+
+            <div v-if="hasChartData" class="flex-1 relative min-h-0 w-full h-full">
                 <canvas ref="chartCanvas"></canvas>
+            </div>
+            <div v-else class="flex-1 flex items-center justify-center text-sm text-slate-400">
+                No data available.
             </div>
         </div>
     </PluginCardLayout>

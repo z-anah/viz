@@ -1,5 +1,8 @@
 <script setup>
-defineProps({
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+
+const props = defineProps({
     title: {
         type: String,
         default: 'Plugin Marks Detail Required'
@@ -7,42 +10,28 @@ defineProps({
     requiredMarks: {
         type: Array,
         required: true,
-        // Format expected: Array of objects [{ fieldName: String, target: String, description: String }]
+        // Format expected: Array of objects [{ fieldName: String }]
     },
     manifestUrl: {
         type: String,
         default: ''
     }
 })
+
+const router = useRouter()
+
+const sortedMarks = computed(() =>
+    [...props.requiredMarks].sort((a, b) => a.fieldName.localeCompare(b.fieldName))
+)
 </script>
 
 <template>
-    <div class="w-full h-full flex flex-col items-center justify-center p-6 text-slate-800 box-border overflow-y-auto">
-        <div class="max-w-lg w-full border border-[#F1F5F9] p-6 rounded-xl shadow-xs">
-            <div class="flex items-center gap-2.5 text-[#006D65] font-bold mb-2 text-xs uppercase tracking-wider">
-                <span>{{ title }}</span>
-            </div>
-
-            <div class="bg-slate-50 p-3.5 rounded-lg border border-[#F1F5F9] text-xs space-y-2.5 mb-4">
-                <div v-for="(mark, idx) in requiredMarks" :key="idx"
-                    class="flex justify-between items-center border-b border-[#F1F5F9] pb-2 last:border-0 last:pb-0">
-                    <div>
-                        <span class="font-bold text-[#00463E] text-[11px]">{{ mark.fieldName }}</span>
-                        <span v-if="mark.description" class="block text-[10px] text-slate-500">{{ mark.description
-                        }}</span>
-                    </div>
-                    <span
-                        class="text-[11px] font-mono text-[#006D65] px-2.5 py-1 rounded border border-[#F1F5F9] shadow-2xs">
-                        {{ mark.target }}
-                    </span>
-                </div>
-            </div>
-
-            <div v-if="manifestUrl"
-                class="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded border border-[#F1F5F9] flex items-center justify-between">
-                <span class="font-medium text-slate-600">Manifest URL:</span>
-                <code class="text-[#006D65] font-mono text-[10px]">{{ manifestUrl }}</code>
-            </div>
-        </div>
+    <div class="w-full h-full p-6 text-sm text-slate-800 box-border overflow-y-auto">
+        <button class="mb-4 text-xs text-[#006D65] underline" @click="router.back()">Back</button>
+        <p class="font-bold mb-2">{{ title }}</p>
+        <ul class="list-disc pl-5 mb-4">
+            <li v-for="(mark, idx) in sortedMarks" :key="idx" class="text-xs">{{ mark.fieldName }}</li>
+        </ul>
+        <p v-if="manifestUrl">Manifest URL: {{ manifestUrl }}</p>
     </div>
 </template>

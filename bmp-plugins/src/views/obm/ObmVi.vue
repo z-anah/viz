@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import Chart from 'chart.js/auto'
 import PluginCardLayout from '@/components/PluginCardLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
@@ -10,70 +10,115 @@ const isTableauMode = ref(false)
 
 const chartDataValues = ref({
     labels: [],
-    budget: [],
-    actual: []
+    datasets: []
+})
+const hasChartData = computed(() => chartDataValues.value.labels.length > 0 && chartDataValues.value.datasets.length > 0)
+// Give each category enough width so all labels and bars stay readable; the wrapper scrolls horizontally.
+const chartMinWidth = computed(() => {
+    const count = chartDataValues.value.labels.length
+    return count > 12 ? `${count * 40}px` : '100%'
 })
 
-const requiredMarks = [
-    { fieldName: 'Cf Dynamic Granularity', target: 'Dimension', description: 'Period and Region granularity' },
-    { fieldName: 'Cf Yield Ytd', target: 'Measure', description: 'Actual Yield YTD' },
-    { fieldName: 'Cf Budget Ytd', target: 'Measure', description: 'Budget Yield YTD' }
-]
+const columnNames = {
+    label: 'Cf I6 Period Label',
+    actual: 'AGG(Cf I6 Yield Actual YTD)',
+    budget: 'AGG(Cf I6 Yield Budget YTD)'
+}
+
+const requiredMarks = Object.values(columnNames).map(fieldName => ({ fieldName }))
 
 const chartCanvas = ref(null)
 let chartInstance = null
 let worksheet = null
 let eventHandler = null
 
+const monthOrder = {
+    Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6,
+    Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12
+}
+
+function formatYield(value) {
+    if (value === null || value === undefined || isNaN(value)) return '—'
+    return Number(value).toFixed(1)
+}
+
 async function renderChart() {
     await nextTick()
-    if (!chartCanvas.value) return
 
     if (chartInstance) {
         chartInstance.destroy()
         chartInstance = null
     }
 
+    if (!chartCanvas.value) return
+
+    const maxValue = chartDataValues.value.datasets.reduce(
+        (max, dataset) => dataset.data.reduce(
+            (datasetMax, value) => (value !== null && value !== undefined ? Math.max(datasetMax, value) : datasetMax),
+            max
+        ),
+        0
+    )
+    const yStep = 5
+    const yMax = hasChartData.value && maxValue > 0 ? (Math.floor(maxValue / yStep) + 1) * yStep : 20
+
     chartInstance = new Chart(chartCanvas.value, {
         type: 'bar',
+        plugins: [{
+            id: 'actualValueLabels',
+            afterDatasetsDraw(chart) {
+                const datasetIndex = chart.data.datasets.findIndex(dataset => dataset.label === 'Actual')
+                if (datasetIndex < 0 || !chart.isDatasetVisible(datasetIndex)) return
+
+                const dataset = chart.data.datasets[datasetIndex]
+                const { ctx, chartArea } = chart
+                ctx.save()
+                ctx.font = '8px sans-serif'
+                ctx.fillStyle = '#334155'
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
+                chart.getDatasetMeta(datasetIndex).data.forEach((bar, index) => {
+                    const value = dataset.data[index]
+                    if (value === null || value === undefined || isNaN(value)) return
+                    const labelY = bar.y + (value < 0 ? 6 : -6)
+                    ctx.fillText(formatYield(value), bar.x, Math.max(chartArea.top + 4, Math.min(chartArea.bottom - 4, labelY)))
+                })
+                ctx.restore()
+            }
+        }],
         data: {
             labels: chartDataValues.value.labels,
-            datasets: [
-                {
-                    label: 'Budget',
-                    data: chartDataValues.value.budget,
-                    backgroundColor: '#CBD5E1',
-                    barPercentage: 0.6,
-                    categoryPercentage: 0.6
-                },
-                {
-                    label: 'Actual',
-                    data: chartDataValues.value.actual,
-                    backgroundColor: '#006D65',
-                    barPercentage: 0.6,
-                    categoryPercentage: 0.6
-                }
-            ]
+            datasets: chartDataValues.value.datasets
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { display: false },
+                legend: {
+                    display: false
+                },
                 tooltip: {
                     callbacks: {
-                        label: (context) => `${context.dataset.label}: ${context.raw}`
+                        label: (context) => {
+                            const val = context.raw
+                            return `${context.dataset.label}: ${val !== null && val !== undefined && !isNaN(val) ? `${Number(val).toFixed(2)} t/ha` : '—'}`
+                        }
                     }
                 }
             },
             scales: {
                 y: {
                     beginAtZero: true,
-                    ticks: { font: { size: 8 } },
+                    max: yMax,
+                    ticks: {
+                        font: { size: 8 },
+                        stepSize: yStep,
+                        callback: (value) => value
+                    },
                     grid: { color: '#F1F5F9' }
                 },
                 x: {
-                    ticks: { font: { size: 8 } },
+                    ticks: { font: { size: 8 }, maxRotation: 0, minRotation: 0, autoSkip: false },
                     grid: { display: false }
                 }
             }
@@ -85,39 +130,73 @@ function processTableauData(table) {
     const columns = table.columns || []
     const data = table.data || []
 
-    chartDataValues.value = { labels: [], budget: [], actual: [] }
+    chartDataValues.value = { labels: [], datasets: [] }
 
-    if (data.length === 0) {
-        renderChart()
-        return
-    }
+    if (data.length === 0) return
 
     const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-    const labelIdx = colNames.findIndex(c => /granularity|period|region|periode|estate|name/i.test(c))
-    const yieldIdx = colNames.findIndex(c => /yield|actual/i.test(c))
-    const budgetIdx = colNames.findIndex(c => /budget/i.test(c))
 
-    const labels = []
-    const actuals = []
-    const budgets = []
+    const labelColIdx = colNames.findIndex(c => /period label/i.test(c))
+    const actualColIdx = colNames.findIndex(c => /yield actual/i.test(c))
+    const budgetColIdx = colNames.findIndex(c => /yield budget/i.test(c))
+
+    const rawRows = []
 
     data.forEach(row => {
-        const lbl = labelIdx >= 0 && row[labelIdx] ? (row[labelIdx].formattedValue ?? row[labelIdx].value) : 'Period'
-        const act = yieldIdx >= 0 && row[yieldIdx] ? Number(row[yieldIdx].value ?? row[yieldIdx].formattedValue) : 0
-        const bud = budgetIdx >= 0 && row[budgetIdx] ? Number(row[budgetIdx].value ?? row[budgetIdx].formattedValue) : 0
+        const rawLabel = labelColIdx >= 0 && row[labelColIdx]
+            ? String(row[labelColIdx].formattedValue ?? row[labelColIdx].value ?? '').trim()
+            : ''
+        if (!rawLabel) return
 
-        labels.push(String(lbl))
-        actuals.push(!isNaN(act) ? act : 0)
-        budgets.push(!isNaN(bud) ? bud : 0)
+        const actualRaw = actualColIdx >= 0 && row[actualColIdx] ? (row[actualColIdx].value ?? row[actualColIdx].formattedValue) : null
+        const budgetRaw = budgetColIdx >= 0 && row[budgetColIdx] ? (row[budgetColIdx].value ?? row[budgetColIdx].formattedValue) : null
+
+        const actual = actualRaw !== null && actualRaw !== '' && !isNaN(Number(actualRaw)) ? Number(actualRaw) : null
+        const budget = budgetRaw !== null && budgetRaw !== '' && !isNaN(Number(budgetRaw)) ? Number(budgetRaw) : null
+
+        const upper = rawLabel.toUpperCase()
+        const parts = rawLabel.split(/\s+/)
+        const monthShort = parts[parts.length - 1] || ''
+        const regPrefix = upper.includes('SUM') ? 'SUM' : (upper.includes('KAL') ? 'KAL' : upper.slice(0, 3))
+        const regRank = regPrefix === 'SUM' ? 0 : (regPrefix === 'KAL' ? 1 : 2)
+
+        rawRows.push({
+            labelKey: `${regPrefix} ${monthShort}`,
+            regRank,
+            monthNum: monthOrder[monthShort] || 99,
+            actual,
+            budget
+        })
     })
+
+    rawRows.sort((a, b) => {
+        if (a.regRank !== b.regRank) return a.regRank - b.regRank
+        return a.monthNum - b.monthNum
+    })
+
+    const labels = rawRows.map(r => r.labelKey)
+    const budgetData = rawRows.map(r => r.budget)
+    const actualData = rawRows.map(r => r.actual)
 
     chartDataValues.value = {
         labels,
-        budget: budgets,
-        actual: actuals
+        datasets: [
+            {
+                label: 'Budget',
+                data: budgetData,
+                backgroundColor: '#CBD5E1',
+                barPercentage: 0.8,
+                categoryPercentage: 0.9
+            },
+            {
+                label: 'Actual',
+                data: actualData,
+                backgroundColor: '#006D65',
+                barPercentage: 0.8,
+                categoryPercentage: 0.9
+            }
+        ]
     }
-
-    renderChart()
 }
 
 async function refreshTableauData() {
@@ -126,6 +205,7 @@ async function refreshTableauData() {
         const table = await worksheet.getSummaryDataAsync()
         processTableauData(table)
         loading.value = false
+        await renderChart()
         error.value = ''
     } catch (err) {
         const errMsg = err?.message || err?.toString() || 'Unknown error'
@@ -144,12 +224,6 @@ onMounted(async () => {
     if (!hasTableauExtensions) {
         isTableauMode.value = false
         loading.value = false
-        chartDataValues.value = {
-            labels: ['Sumatra', 'Kalimantan'],
-            budget: [63770916639, 454018465109],
-            actual: [238.1, 37.7]
-        }
-        await renderChart()
         error.value = ''
         return
     }
@@ -177,14 +251,8 @@ onMounted(async () => {
         }
     } catch (err) {
         isTableauMode.value = false
-        loading.value = false
-        chartDataValues.value = {
-            labels: ['Sumatra', 'Kalimantan'],
-            budget: [63770916639, 454018465109],
-            actual: [238.1, 37.7]
-        }
-        await renderChart()
         error.value = ''
+        loading.value = false
     }
 })
 
@@ -199,22 +267,30 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <PluginCardLayout :loading="loading" :error="error" title="TM Yield YTD · Actual vs Budget"
-        bgClass="bg-white text-slate-800">
+    <PluginCardLayout :loading="loading" :error="error" title="TM Yield YTD · Actual vs Budget" bgClass="bg-white">
+        <!-- Reusable Required Marks Component for Fallback/Standalone Mode -->
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-vi" />
 
-        <div v-show="isTableauMode" class="bg-white p-4 shadow-2xs flex flex-col w-full h-full overflow-hidden">
-            <div class="flex items-center justify-between mb-2">
-                <h3 class="text-[11px] font-bold text-[#00463E] uppercase">TM Yield YTD · Actual vs Budget (t/ha)</h3>
-                <div class="flex items-center space-x-2 text-[9px] text-[#00463E]/80 font-medium">
-                    <span class="flex items-center"><span
-                            class="w-2 h-2 bg-[#E2E8F0] border border-slate-300 mr-1 inline-block rounded-xs"></span>Budget</span>
-                    <span class="flex items-center"><span
-                            class="w-2 h-2 bg-[#006D65] mr-1 inline-block rounded-xs"></span>Actual</span>
+        <!-- Active Tableau Mode View -->
+        <div v-else class="flex flex-col justify-between h-full w-full p-4 box-border overflow-hidden">
+            <div class="flex items-center justify-between mb-2 min-w-0">
+                <h3 class="text-[11px] font-bold text-[#00463E] uppercase">
+                    TM Yield YTD · Actual vs Budget (t/ha)
+                </h3>
+            </div>
+            <div class="flex items-center justify-center space-x-4 mb-2 min-w-0">
+                <div class="flex items-center text-[10px] font-medium text-slate-700">
+                    <span class="w-2.5 h-2.5 bg-[#CBD5E1] mr-1 inline-block rounded-xs"></span>Budget
+                </div>
+                <div class="flex items-center text-[10px] font-medium text-slate-700">
+                    <span class="w-2.5 h-2.5 bg-[#006D65] mr-1 inline-block rounded-xs"></span>Actual
                 </div>
             </div>
-            <div class="flex-1 relative min-h-0 w-full h-full">
-                <canvas ref="chartCanvas"></canvas>
+
+            <div class="flex-1 relative min-h-0 w-full h-full overflow-x-auto">
+                <div class="relative h-full" :style="{ minWidth: chartMinWidth }">
+                    <canvas ref="chartCanvas"></canvas>
+                </div>
             </div>
         </div>
     </PluginCardLayout>

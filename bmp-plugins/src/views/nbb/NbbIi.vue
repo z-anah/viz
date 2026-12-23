@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
     <PluginLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/nbb-ii" />
 
-        <div v-else class="bg-white p-1 shadow-2xs flex flex-col justify-between w-full h-full">
+        <div v-else class="bg-white shadow-2xs flex flex-col justify-between w-full h-full">
             <div class="flex flex-row gap-2 mb-2">
                 <div style="width: calc(84% - 0.8rem);"
                     class="bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Upkeep Management</h4>
                         <span class="text-[9px] text-slate-400">weight 20%</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                    <div class="grid grid-cols-3 text-center">
                         <div>
                             <span class="text-[8px] text-slate-400 block">Planned</span>
                             <strong class="text-[11px] font-black text-slate-800">{{ upkeep.planned }}</strong>
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Soil & Water Conservation</h4>
                         <span class="text-[9px] text-slate-400">weight 10%</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                    <div class="grid grid-cols-3 text-center">
                         <div>
                             <span class="text-[8px] text-slate-400 block">Planned</span>
                             <strong class="text-[11px] font-black text-slate-800">{{ soilWater.planned }}</strong>
@@ -192,7 +192,7 @@ onBeforeUnmount(() => {
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Nutrient Management</h4>
                         <span class="text-[9px] text-slate-400">weight 30%</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                    <div class="grid grid-cols-3 text-center">
                         <div>
                             <span class="text-[8px] text-slate-400 block">Planned</span>
                             <strong class="text-[11px] font-black text-slate-800">{{ nutrient.planned }}</strong>
@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Crop Management</h4>
                         <span class="text-[9px] text-slate-400">weight 30%</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                    <div class="grid grid-cols-3 text-center">
                         <div>
                             <span class="text-[8px] text-slate-400 block">Planned</span>
                             <strong class="text-[11px] font-black text-slate-800">{{ crop.planned }}</strong>
@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
                         </h4>
                         <span class="text-[9px] text-slate-400">weight 10%</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-1 my-2 text-center">
+                    <div class="grid grid-cols-3 text-center">
                         <div>
                             <span class="text-[8px] text-slate-400 block">Planned</span>
                             <strong class="text-[11px] font-black text-slate-800">{{ pest.planned }}</strong>
@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Yield Gap Production</h4>
                         <span class="text-[9px] text-slate-400">weight 100% (Output)</span>
                     </div>
-                    <div class="flex flex-row gap-0.5 my-2 text-center">
+                    <div class="flex flex-row gap-0.5 text-center">
                         <div class="flex-1">
                             <span class="text-[8px] text-slate-400 block">Budget</span>
                             <strong class="text-[10px] font-black text-slate-800">{{ yieldData.budget }}</strong>

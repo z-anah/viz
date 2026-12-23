@@ -8,19 +8,19 @@ const error = ref('')
 const isTableauMode = ref(false)
 
 const production = ref({
-    yieldYtd: '16.10',
-    budget: '15.99',
-    target: '25.61',
-    vsBudget: '100.7',
-    vsBudgetPp: '2.0'
+    yieldYtd: null,
+    budget: null,
+    target: null,
+    vsBudget: null,
+    vsBudgetPp: null
 })
 
 const requiredMarks = [
-    { fieldName: 'Cf Yield Ytd', target: 'Measure', description: 'Yield YTD actual' },
-    { fieldName: 'Cf Budget Ytd', target: 'Measure', description: 'Budget YTD' },
-    { fieldName: 'Cf Target Yield', target: 'Measure', description: 'Target annual yield' },
-    { fieldName: 'Cf Real Vs Budget', target: 'Measure', description: 'Realization vs Budget ratio' },
-    { fieldName: 'Cf Vs Budget Pp', target: 'Measure', description: 'Difference in percentage points' }
+    { fieldName: 'Cf I2 Yield Actual YTD', target: 'Measure', description: 'Yield YTD actual (t/ha)' },
+    { fieldName: 'Cf I2 Yield Budget', target: 'Measure', description: 'Budget YTD (t/ha)' },
+    { fieldName: 'Cf I2 Yield Target Full Year', target: 'Measure', description: 'Target annual yield (t/ha)' },
+    { fieldName: 'Cf I2 Yield Achievement vs Budget (%)', target: 'Measure', description: 'Realization vs Budget ratio (%)' },
+    { fieldName: 'Cf I2 Yield Budget Variance (pp)', target: 'Measure', description: 'Budget variance in percentage points (pp)' }
 ]
 
 let worksheet = null
@@ -34,11 +34,11 @@ function processTableauData(table) {
 
     const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
 
-    const yieldIdx = colNames.findIndex(c => /yield ytd|cf yield ytd/i.test(c))
-    const budgetIdx = colNames.findIndex(c => /budget ytd|cf budget ytd/i.test(c))
-    const targetIdx = colNames.findIndex(c => /target yield|cf target yield/i.test(c))
-    const vsBudgetIdx = colNames.findIndex(c => /real vs budget|vs budget/i.test(c))
-    const ppIdx = colNames.findIndex(c => /vs budget pp|pp/i.test(c))
+    const yieldIdx = colNames.findIndex(c => /cf i2 yield actual ytd|yield actual ytd/i.test(c))
+    const budgetIdx = colNames.findIndex(c => /cf i2 yield budget|yield budget/i.test(c))
+    const targetIdx = colNames.findIndex(c => /cf i2 yield target full year|target full year/i.test(c))
+    const vsBudgetIdx = colNames.findIndex(c => /cf i2 yield achievement vs budget|achievement vs budget/i.test(c))
+    const varianceIdx = colNames.findIndex(c => /cf i2 yield budget variance|budget variance/i.test(c))
 
     if (data[0]) {
         const row = data[0]
@@ -48,14 +48,14 @@ function processTableauData(table) {
         const bVal = getVal(budgetIdx)
         const tVal = getVal(targetIdx)
         const vVal = getVal(vsBudgetIdx)
-        const pVal = getVal(ppIdx)
+        const varVal = getVal(varianceIdx)
 
         production.value = {
-            yieldYtd: yVal !== null && !isNaN(yVal) ? yVal.toFixed(2) : '16.10',
-            budget: bVal !== null && !isNaN(bVal) ? bVal.toFixed(2) : '15.99',
-            target: tVal !== null && !isNaN(tVal) ? tVal.toFixed(2) : '25.61',
-            vsBudget: vVal !== null && !isNaN(vVal) ? (vVal > 10 ? vVal.toFixed(1) : (vVal * 100).toFixed(1)) : '100.7',
-            vsBudgetPp: pVal !== null && !isNaN(pVal) ? (Math.abs(pVal) > 10 ? pVal.toFixed(1) : (pVal * 100).toFixed(1)) : '2.0'
+            yieldYtd: yVal !== null && !isNaN(yVal) ? yVal.toFixed(2) : null,
+            budget: bVal !== null && !isNaN(bVal) ? bVal.toFixed(2) : null,
+            target: tVal !== null && !isNaN(tVal) ? tVal.toFixed(2) : null,
+            vsBudget: vVal !== null && !isNaN(vVal) ? (vVal > 10 ? vVal.toFixed(1) : (vVal * 100).toFixed(1)) : null,
+            vsBudgetPp: varVal !== null && !isNaN(varVal) ? varVal.toFixed(1) : null
         }
     }
 }
@@ -83,13 +83,6 @@ onMounted(async () => {
 
     if (!hasTableauExtensions) {
         isTableauMode.value = false
-        production.value = {
-            yieldYtd: '16.10',
-            budget: '15.99',
-            target: '25.61',
-            vsBudget: '100.7',
-            vsBudgetPp: '2.0'
-        }
         loading.value = false
         error.value = ''
         return
@@ -118,13 +111,6 @@ onMounted(async () => {
         }
     } catch (err) {
         isTableauMode.value = false
-        production.value = {
-            yieldYtd: '16.10',
-            budget: '15.99',
-            target: '25.61',
-            vsBudget: '100.7',
-            vsBudgetPp: '2.0'
-        }
         error.value = ''
         loading.value = false
     }
@@ -146,18 +132,29 @@ onBeforeUnmount(() => {
             <div class="text-[11px] font-bold text-[#00463E] uppercase tracking-tight">Production · Yield YTD</div>
             <div class="flex items-center justify-between my-1">
                 <div>
-                    <div class="text-2xl font-black text-[#000000] leading-none">{{ production.yieldYtd }} <span
-                            class="text-xs font-normal text-[#00463E]/70">t/ha</span></div>
-                    <div class="text-[10px] text-[#00463E] font-medium mt-1">Budget {{ production.budget }} t/ha</div>
-                    <div class="text-[9px] text-[#00463E]/60">Target 2026 {{ production.target }} t/ha</div>
+                    <div class="text-2xl font-black text-[#000000] leading-none">
+                        {{ production.yieldYtd !== null ? production.yieldYtd : '—' }} <span
+                            class="text-xs font-normal text-[#00463E]/70">t/ha</span>
+                    </div>
+                    <div class="text-[10px] text-[#00463E] font-medium mt-1">
+                        Budget {{ production.budget !== null ? production.budget : '—' }} t/ha
+                    </div>
+                    <div class="text-[9px] text-[#00463E]/60">
+                        Target 2026 {{ production.target !== null ? production.target : '—' }} t/ha
+                    </div>
                 </div>
                 <div class="text-center">
                     <div
                         class="text-base font-black text-[#006D65] leading-none bg-[#D1FAE5] px-3 py-1.5 rounded border border-[#10B981]">
-                        {{ production.vsBudget }}%</div>
+                        {{ production.vsBudget !== null ? production.vsBudget + '%' : '—' }}
+                    </div>
                     <div class="text-[8px] text-[#00463E]/70 mt-0.5">vs budget</div>
-                    <div class="text-[9px] font-bold text-[#EF4444] mt-0.5 bg-[#FEE2E2] px-1 rounded"><i
-                            class="fas fa-caret-down"></i> {{ production.vsBudgetPp }} pp</div>
+                    <div v-if="production.vsBudgetPp !== null"
+                        :class="[Number(production.vsBudgetPp) < 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-[#D1FAE5] text-[#10B981]', 'text-[9px] font-bold px-1 rounded mt-0.5']">
+                        <i :class="[Number(production.vsBudgetPp) < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i>
+                        {{ Math.abs(Number(production.vsBudgetPp)) }} pp
+                    </div>
+                    <div v-else class="text-[9px] font-bold text-slate-400 mt-0.5">—</div>
                 </div>
             </div>
         </div>
