@@ -60,7 +60,7 @@ function getAchColor(val) {
 function getStatusColor(status) {
     const s = String(status || '').toLowerCase()
     if (s.includes('no realization')) return 'text-[#EF4444]'
-    if (s.includes('on')) return 'text-slate-400'
+    if (s.includes('on')) return 'text-[#10B981]'
     return 'text-[#F59E0B]'
 }
 

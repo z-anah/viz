@@ -25,6 +25,13 @@ function formatNumber(val) {
     return num.toFixed(2)
 }
 
+function getStatusColor(status) {
+    const s = String(status || '').toLowerCase()
+    if (s.includes('no realization')) return 'text-[#EF4444]'
+    if (s.includes('on')) return 'text-[#10B981]'
+    return 'text-[#F59E0B]'
+}
+
 function processTableauData(table) {
     const columns = table.columns || []
     const data = table.data || []
@@ -63,7 +70,7 @@ function processTableauData(table) {
             ytdColor: String(ytd).includes('100') || String(ytd).includes('108') ? 'text-[#10B981]' : 'text-[#F59E0B]',
             score,
             status,
-            statusColor: String(status).toLowerCase().includes('on') ? 'text-[#10B981]' : 'text-[#F59E0B]'
+            statusColor: getStatusColor(status)
         })
     })
 }
@@ -135,7 +142,7 @@ onBeforeUnmount(() => {
 
         <div v-else class="bg-white shadow-2xs flex flex-col w-full h-full">
             <div class="border border-[#E2E8F0] rounded-md overflow-hidden flex-1 overflow-y-auto">
-                <table class="w-full text-left border-collapse text-[10px]">
+                <table class="w-full text-left border-collapse text-[8px]">
                     <thead class="bg-[#00463E] text-white sticky top-0">
                         <tr>
                             <th class="p-2 font-bold w-[35%]">Activity</th>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import PluginLayout from '@/components/PluginLayout.vue'
 import RequiredMarks from '@/components/RequiredMarks.vue'
 
@@ -7,58 +7,186 @@ const loading = ref(true)
 const error = ref('')
 const isTableauMode = ref(false)
 
-const comparisonData = ref([
-    { kpi: 'Score (Input 70% + Output 30%)', bmp: '0.0%', nonBmp: '0.0%', diff: '0.0 pp' },
-    { kpi: 'Input score (activities)', bmp: '0.0%', nonBmp: '0.0%', diff: '0.0 pp' },
-    { kpi: 'Yield YTD (t/ha)', bmp: '0.00', nonBmp: '0.00', diff: '0.00' },
-    { kpi: 'Yield vs budget', bmp: '0.0%', nonBmp: '0.0%', diff: '0.0 pp' },
-    { kpi: 'Yield vs BBC', bmp: '0.0%', nonBmp: '0.0%', diff: '0.0 pp' }
-])
+const rawRows = ref([])
 
 const requiredMarks = [
-    { fieldName: 'Cf Bmp Score', target: 'Measure', description: 'BMP evaluation score' },
-    { fieldName: 'Cf Yield Ytd', target: 'Measure', description: 'Yield YTD productivity' },
-    { fieldName: 'Cf Real Vs Budget', target: 'Measure', description: 'Real vs budget achievement' }
+    { fieldName: 'Jenis Blok', target: 'Dimension', description: 'Block type (BMP / Non-BMP)' },
+    { fieldName: 'Kode Metrik', target: 'Dimension', description: 'Metric code from summary data' },
+    { fieldName: 'AGG(Cf IV5 Bmp Input Ach)', target: 'Measure', description: 'BMP input achievement' },
+    { fieldName: 'AGG(Cf IV5 Non Bmp Input Ach)', target: 'Measure', description: 'Non-BMP input achievement' },
+    { fieldName: 'AGG(Cf IV5 Input Gap Pp)', target: 'Measure', description: 'Input gap (pp)' },
+    { fieldName: 'AGG(Cf IV5 Bmp Output Score)', target: 'Measure', description: 'BMP output score' },
+    { fieldName: 'AGG(Cf IV5 Non Bmp Output Score)', target: 'Measure', description: 'Non-BMP output score' },
+    { fieldName: 'AGG(Cf IV5 Output Gap Pp)', target: 'Measure', description: 'Output gap (pp)' },
+    { fieldName: 'AGG(Cf IV5 Bmp Comparison Score)', target: 'Measure', description: 'BMP comparison score (70:30)' },
+    { fieldName: 'AGG(Cf IV5 Non Bmp Comparison Score)', target: 'Measure', description: 'Non-BMP comparison score (70:30)' },
+    { fieldName: 'AGG(Cf IV5 Comparison Gap Pp)', target: 'Measure', description: 'Comparison gap (pp)' }
 ]
 
 let worksheet = null
 let eventHandler = null
 
-function formatNumber(val, decimals = 2) {
+function toNumber(val) {
+    if (val === null || val === undefined || val === '') return null
     const num = Number(val)
-    if (isNaN(num)) return '0.00'
-    return num.toFixed(decimals)
+    return Number.isFinite(num) ? num : null
 }
+
+function firstNonNull(values) {
+    for (const v of values) {
+        if (v !== null && v !== undefined) return v
+    }
+    return null
+}
+
+function formatPct(val, decimals = 1) {
+    const num = toNumber(val)
+    if (num === null) return '—'
+    const pct = Math.abs(num) <= 1 && num !== 0 ? num * 100 : num
+    return `${pct.toFixed(decimals)}%`
+}
+
+function formatPp(val, decimals = 1) {
+    const num = toNumber(val)
+    if (num === null) return '—'
+    const sign = num > 0 ? '+' : ''
+    return `${sign}${num.toFixed(decimals)} pp`
+}
+
+function getDiffColor(val) {
+    const num = toNumber(val)
+    if (num === null || num === 0) return 'text-slate-500'
+    return num > 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+}
+
+const comparisonData = computed(() => {
+    const rows = rawRows.value
+
+    const bmpInput = firstNonNull(rows.map(r => r.bmpInput))
+    const nonBmpInput = firstNonNull(rows.map(r => r.nonBmpInput))
+    const inputGap = firstNonNull([
+        ...rows.map(r => r.inputGap),
+        bmpInput !== null && nonBmpInput !== null ? (bmpInput - nonBmpInput) * 100 : null
+    ])
+
+    const bmpOutput = firstNonNull(rows.map(r => r.bmpOutput))
+    const nonBmpOutput = firstNonNull(rows.map(r => r.nonBmpOutput))
+    const outputGap = firstNonNull([
+        ...rows.map(r => r.outputGap),
+        bmpOutput !== null && nonBmpOutput !== null ? (bmpOutput - nonBmpOutput) * 100 : null
+    ])
+
+    const bmpComp = firstNonNull([
+        ...rows.map(r => r.bmpComp),
+        bmpInput !== null && bmpOutput !== null ? 0.7 * bmpInput + 0.3 * bmpOutput : null
+    ])
+    const nonBmpComp = firstNonNull([
+        ...rows.map(r => r.nonBmpComp),
+        nonBmpInput !== null && nonBmpOutput !== null ? 0.7 * nonBmpInput + 0.3 * nonBmpOutput : null
+    ])
+    const compGap = firstNonNull([
+        ...rows.map(r => r.compGap),
+        bmpComp !== null && nonBmpComp !== null ? (bmpComp - nonBmpComp) * 100 : null
+    ])
+
+    const nutrientRow = rows.find(r => /nutrient_score_pct/i.test(r.kodeMetrik))
+    const coverageRow = rows.find(r => /input_coverage_pct/i.test(r.kodeMetrik))
+
+    const bmpNutrient = nutrientRow?.bmpOutput ?? null
+    const nonBmpNutrient = nutrientRow?.nonBmpOutput ?? null
+    const nutrientGap = bmpNutrient !== null && nonBmpNutrient !== null
+        ? (bmpNutrient - nonBmpNutrient) * 100
+        : null
+
+    const bmpCoverage = coverageRow?.bmpInput ?? null
+    const nonBmpCoverage = coverageRow?.nonBmpInput ?? null
+    const coverageGap = bmpCoverage !== null && nonBmpCoverage !== null
+        ? (bmpCoverage - nonBmpCoverage) * 100
+        : null
+
+    return [
+        {
+            kpi: 'Comparison score (70:30)',
+            bmp: formatPct(bmpComp),
+            nonBmp: formatPct(nonBmpComp),
+            diff: formatPp(compGap),
+            diffColor: getDiffColor(compGap)
+        },
+        {
+            kpi: 'Input score (activities)',
+            bmp: formatPct(bmpInput),
+            nonBmp: formatPct(nonBmpInput),
+            diff: formatPp(inputGap),
+            diffColor: getDiffColor(inputGap)
+        },
+        {
+            kpi: 'Output score',
+            bmp: formatPct(bmpOutput),
+            nonBmp: formatPct(nonBmpOutput),
+            diff: formatPp(outputGap),
+            diffColor: getDiffColor(outputGap)
+        },
+        {
+            kpi: 'Nutrient score',
+            bmp: formatPct(bmpNutrient),
+            nonBmp: formatPct(nonBmpNutrient),
+            diff: formatPp(nutrientGap),
+            diffColor: getDiffColor(nutrientGap)
+        },
+        {
+            kpi: 'Input coverage',
+            bmp: formatPct(bmpCoverage),
+            nonBmp: formatPct(nonBmpCoverage),
+            diff: formatPp(coverageGap),
+            diffColor: getDiffColor(coverageGap)
+        }
+    ]
+})
 
 function processTableauData(table) {
     const columns = table.columns || []
     const data = table.data || []
 
+    rawRows.value = []
     if (data.length === 0) return
 
     const colNames = columns.map(c => String(c.fieldName || c.caption || '').toLowerCase().trim())
-    const kpiIdx = colNames.findIndex(c => /kpi|metric|name/i.test(c))
-    const bmpIdx = colNames.findIndex(c => /bmp/i.test(c))
-    const nonBmpIdx = colNames.findIndex(c => /non.?bmp/i.test(c))
-    const diffIdx = colNames.findIndex(c => /diff|variance/i.test(c))
+    const findCol = (pattern) => colNames.findIndex(c => pattern.test(c))
 
-    if (data.length >= 5) {
-        comparisonData.value = data.slice(0, 5).map((row, idx) => {
-            const defaultKpis = [
-                'Score (Input 70% + Output 30%)',
-                'Input score (activities)',
-                'Yield YTD (t/ha)',
-                'Yield vs budget',
-                'Yield vs BBC'
-            ]
-            const kpi = kpiIdx >= 0 && row[kpiIdx] ? (row[kpiIdx].formattedValue ?? row[kpiIdx].value) : defaultKpis[idx]
-            const bmp = bmpIdx >= 0 && row[bmpIdx] ? (row[bmpIdx].formattedValue ?? row[bmpIdx].value) : '0%'
-            const nonBmp = nonBmpIdx >= 0 && row[nonBmpIdx] ? (row[nonBmpIdx].formattedValue ?? row[nonBmpIdx].value) : '0%'
-            const diff = diffIdx >= 0 && row[diffIdx] ? (row[diffIdx].formattedValue ?? row[diffIdx].value) : '0'
+    const jenisIdx = findCol(/jenis.?blok/i)
+    const kodeIdx = findCol(/kode.?metrik/i)
+    const bmpInputIdx = findCol(/bmp input ach/i)
+    const nonBmpInputIdx = findCol(/non.?bmp input ach/i)
+    const inputGapIdx = findCol(/input gap pp/i)
+    const bmpOutputIdx = findCol(/bmp output score/i)
+    const nonBmpOutputIdx = findCol(/non.?bmp output score/i)
+    const outputGapIdx = findCol(/output gap pp/i)
+    const bmpCompIdx = findCol(/bmp comparison score/i)
+    const nonBmpCompIdx = findCol(/non.?bmp comparison score/i)
+    const compGapIdx = findCol(/comparison gap pp/i)
 
-            return { kpi, bmp, nonBmp, diff }
-        })
+    const getNum = (row, idx) => {
+        if (idx < 0 || !row[idx]) return null
+        return toNumber(row[idx].value ?? row[idx].formattedValue ?? null)
     }
+    const getStr = (row, idx) => {
+        if (idx < 0 || !row[idx]) return ''
+        return String(row[idx].formattedValue ?? row[idx].value ?? '').trim()
+    }
+
+    rawRows.value = data.map(row => ({
+        jenisBlok: getStr(row, jenisIdx),
+        kodeMetrik: getStr(row, kodeIdx),
+        bmpInput: getNum(row, bmpInputIdx),
+        nonBmpInput: getNum(row, nonBmpInputIdx),
+        inputGap: getNum(row, inputGapIdx),
+        bmpOutput: getNum(row, bmpOutputIdx),
+        nonBmpOutput: getNum(row, nonBmpOutputIdx),
+        outputGap: getNum(row, outputGapIdx),
+        bmpComp: getNum(row, bmpCompIdx),
+        nonBmpComp: getNum(row, nonBmpCompIdx),
+        compGap: getNum(row, compGapIdx)
+    }))
 }
 
 async function refreshTableauData() {
@@ -126,28 +254,44 @@ onBeforeUnmount(() => {
     <PluginLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/nbb-v" />
 
-        <div v-else class="bg-white p-1 shadow-2xs grid grid-rows-[auto_1fr] w-full h-full">
-            <div class="flex items-center justify-between mb-2">
-                <h4 class="text-xs font-black text-[#00463E]">BMP vs Non-BMP &middot; same weights</h4>
-                <span class="text-[9px] text-slate-500 italic">match: TT 2007 &middot; Sandy &middot; same
-                    topography</span>
+        <div v-else
+            class="bg-white border border-[#9CC39A] rounded-xl px-3 py-2 shadow-2xs grid grid-rows-[auto_1fr] w-full h-full">
+            <div class="flex items-baseline justify-between gap-2 mb-2">
+                <h4 class="text-[13px] font-extrabold text-slate-900 tracking-tight">
+                    BMP vs Non-BMP &middot; KPIs &amp; Score 70:30
+                </h4>
+                <span class="text-[9px] text-slate-500 italic whitespace-nowrap">
+                    match: TT 2007 &middot; Sandy &middot; same topography &middot; both Mature
+                </span>
             </div>
-            <div class="border border-[#E2E8F0] rounded overflow-hidden overflow-y-auto">
-                <table class="w-full text-left border-collapse text-[10px]">
-                    <thead class="bg-[#00463E] text-white sticky top-0">
+            <div class="overflow-hidden overflow-y-auto">
+                <table class="w-full border-collapse text-[10px]">
+                    <thead class="bg-[#1B5E52] text-white sticky top-0">
                         <tr>
-                            <th class="p-1.5 font-bold w-[45%]">KPI</th>
-                            <th class="p-1.5 font-bold">BMP &middot; TT 2007</th>
-                            <th class="p-1.5 font-bold">Non-BMP &middot; TT 2007</th>
-                            <th class="p-1.5 font-bold">BMP &minus; Non-BMP</th>
+                            <th class="py-1.5 px-2.5 font-bold text-left w-[43%]">KPI</th>
+                            <th class="py-1.5 px-2 font-bold text-center border-l border-white/25">BMP Block</th>
+                            <th class="py-1.5 px-2 font-bold text-center border-l border-white/25">Non-BMP Block</th>
+                            <th class="py-1.5 px-2 font-bold text-center border-l border-white/25">Gap</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#E2E8F0]">
-                        <tr v-for="row in comparisonData" :key="row.kpi" class="hover:bg-[#F8FAFC]">
-                            <td class="p-1.5 text-slate-800 font-medium">{{ row.kpi }}</td>
-                            <td class="p-1.5 font-black text-[#006D65]">{{ row.bmp }}</td>
-                            <td class="p-1.5 font-black text-slate-700">{{ row.nonBmp }}</td>
-                            <td class="p-1.5 font-black text-[#10B981]">{{ row.diff }}</td>
+                    <tbody class="divide-y divide-white">
+                        <tr v-for="(row, idx) in comparisonData" :key="row.kpi"
+                            :class="idx % 2 === 0 ? 'bg-[#ECF4F1]' : 'bg-white'" class="hover:bg-[#E2EFEA]">
+                            <td class="py-1.5 px-2.5 text-slate-900 text-left"
+                                :class="row.kpi.includes('70:30') ? 'font-extrabold' : 'font-medium'">
+                                {{ row.kpi }}
+                            </td>
+                            <td class="py-1.5 px-2 text-center border-l border-white text-slate-900"
+                                :class="row.kpi.includes('70:30') ? 'font-extrabold' : 'font-normal'">
+                                {{ row.bmp }}
+                            </td>
+                            <td class="py-1.5 px-2 text-center border-l border-white text-slate-900"
+                                :class="row.kpi.includes('70:30') ? 'font-extrabold' : 'font-normal'">
+                                {{ row.nonBmp }}
+                            </td>
+                            <td class="py-1.5 px-2 text-center border-l border-white font-bold" :class="row.diffColor">
+                                {{ row.diff }}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
