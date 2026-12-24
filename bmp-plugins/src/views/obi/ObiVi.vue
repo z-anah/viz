@@ -396,7 +396,7 @@ onBeforeUnmount(() => {
             </h3>
 
             <div class="border border-[#E2E8F0] rounded overflow-hidden flex-1 min-h-0 overflow-y-auto">
-                <table class="w-full text-left border-collapse text-[10px]">
+                <table class="w-full text-left border-collapse text-[8px]">
                     <thead class="bg-[#00463E] text-white sticky top-0 z-10">
                         <tr>
                             <th class="p-1.5 font-bold">Estate</th>

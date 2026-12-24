@@ -396,6 +396,46 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+    <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM per Region–Area" bgClass="bg-white">
+        <!-- Reusable Required Marks Component for Fallback/Standalone Mode -->
+        <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-vii" />
+
+        <!-- Active Tableau Mode View -->
+        <div v-else class="flex flex-col justify-between h-full w-full p-4 box-border overflow-hidden">
+            <div class="flex items-center justify-between mb-2 min-w-0">
+                <h3 class="text-[11px] font-bold text-[#00463E] uppercase">
+                    Distribution Trend · TBM estates
+                </h3>
+            </div>
+
+            <div class="flex items-center justify-center gap-3 py-0.5 text-[8px] text-[#475569] flex-shrink-0">
+                <span class="inline-flex items-center gap-1 leading-none">
+                    <span class="w-1.5 h-1.5 inline-block bg-[#4A8F62]"></span>
+                    <span>High</span>
+                </span>
+                <span class="inline-flex items-center gap-1 leading-none">
+                    <span class="w-1.5 h-1.5 inline-block bg-[#DCA932]"></span>
+                    <span>Mid</span>
+                </span>
+                <span class="inline-flex items-center gap-1 leading-none">
+                    <span class="w-1.5 h-1.5 inline-block bg-[#C6533A]"></span>
+                    <span>Low</span>
+                </span>
+            </div>
+
+
+
+            <div v-if="hasChartData" class="flex-1 min-h-0 relative w-full">
+                <canvas ref="chartCanvas"></canvas>
+            </div>
+            <div v-else class="flex-1 flex items-center justify-center text-[8px] text-slate-400">
+                —
+            </div>
+        </div>
+    </PluginCardLayout>
+</template>
+
+<!-- <template>
     <PluginCardLayout :loading="loading" :error="error" title="Distribution Trend · TBM estates"
         bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-ii-vii" />
@@ -428,4 +468,4 @@ onBeforeUnmount(() => {
             </div>
         </div>
     </PluginCardLayout>
-</template>
+</template> -->
