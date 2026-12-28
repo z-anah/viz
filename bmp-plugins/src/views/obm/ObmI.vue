@@ -132,29 +132,31 @@ onBeforeUnmount(() => {
     <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-i" />
 
-        <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
+        <div v-else
+            class="bg-white p-2 shadow-2xs flex flex-col justify-between gap-1 w-full h-full min-h-0 min-w-0 overflow-visible">
             <div class="text-[11px] font-bold text-[#00463E] uppercase tracking-tight">BMP Score TM</div>
-            <div class="flex items-baseline justify-between my-1">
-                <span class="text-3xl font-extrabold text-[#F59E0B] tracking-tight">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                <span
+                    class="text-[clamp(1rem,5vh,1.375rem)] leading-none font-extrabold text-[#F59E0B] tracking-tight whitespace-nowrap">
                     {{ kpi.bmpScore !== null ? kpi.bmpScore + '%' : '—' }}
                 </span>
-                <div class="text-right space-y-0.5 text-[11px] font-bold">
-                    <div class="text-[#000000]">
+                <div class="text-right space-y-0.5 text-[9px] font-bold min-w-0">
+                    <div class="text-[#000000] whitespace-nowrap">
                         Sumatra
                         <span class="font-black text-[#006D65] ml-1">{{ kpi.sumatraScore !== null ? kpi.sumatraScore +
                             '%' : '—' }}</span>
-                        <span :class="[kpi.sumatraMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[10px] ml-0.5']"
+                        <span :class="[kpi.sumatraMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[8px] ml-0.5']"
                             v-if="kpi.sumatraMoM !== null">
                             <i :class="[kpi.sumatraMoM < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
-                            Math.abs(kpi.sumatraMoM) }}
+                                Math.abs(kpi.sumatraMoM) }}
                         </span>
                     </div>
-                    <div class="text-[#000000]">
+                    <div class="text-[#000000] whitespace-nowrap">
                         Kalimantan
                         <span class="font-black text-[#006D65] ml-1">{{ kpi.kalimantanScore !== null ?
                             kpi.kalimantanScore + '%' : '—' }}</span>
                         <span
-                            :class="[kpi.kalimantanMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[10px] ml-0.5']"
+                            :class="[kpi.kalimantanMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[8px] ml-0.5']"
                             v-if="kpi.kalimantanMoM !== null">
                             <i :class="[kpi.kalimantanMoM < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
                                 Math.abs(kpi.kalimantanMoM) }}
@@ -162,14 +164,14 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
             </div>
-            <div class="pt-1.5 border-t border-[#E2E8F0] flex items-center">
+            <div class="pt-1 border-t border-[#E2E8F0] flex items-center min-w-0">
                 <span
-                    :class="[kpi.momOverall < 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-[#D1FAE5] text-[#10B981]', 'text-[10px] font-bold px-2 py-0.5 rounded-full']"
+                    :class="[kpi.momOverall < 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-[#D1FAE5] text-[#10B981]', 'text-[9px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap']"
                     v-if="kpi.momOverall !== null">
                     <i :class="[kpi.momOverall < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
                         Math.abs(kpi.momOverall) }} pp MoM
                 </span>
-                <span class="text-[10px] font-bold text-slate-400" v-else>—</span>
+                <span class="text-[9px] font-bold text-slate-400" v-else>—</span>
             </div>
         </div>
     </PluginCardLayout>
