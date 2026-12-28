@@ -123,23 +123,40 @@ onBeforeUnmount(() => {
 <template>
     <PluginCardLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-i" />
-        <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
+        <div v-else
+            class="bg-white p-2 shadow-2xs flex flex-col justify-between gap-1 w-full h-full min-h-0 min-w-0 overflow-visible">
             <div class="text-[11px] font-bold text-[#00463E] uppercase tracking-tight">BMP Score TM</div>
-            <div class="flex items-baseline justify-between my-1">
-                <span class="text-3xl font-extrabold text-[#F59E0B] tracking-tight">{{ immatureKpi.bmpScore }}%</span>
-                <div class="text-right space-y-0.5 text-[11px] font-bold">
-                    <div class="text-[#000000]">Sumatra <span class="font-black text-[#006D65] ml-1">{{
-                        immatureKpi.sumatraScore
-                            }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i class="fas fa-caret-up"></i>
-                            {{ immatureKpi.sumatraMoM }}</span></div>
-                    <div class="text-[#000000]">Kalimantan <span class="font-black text-[#006D65] ml-1">{{
-                        immatureKpi.kalimantanScore }}%</span> <span class="text-[#10B981] text-[10px] ml-0.5"><i
-                                class="fas fa-caret-up"></i> {{ immatureKpi.kalimantanMoM }}</span></div>
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                <span
+                    class="text-[clamp(1rem,5vh,1.375rem)] leading-none font-extrabold text-[#F59E0B] tracking-tight whitespace-nowrap">
+                    {{ immatureKpi.bmpScore }}%
+                </span>
+                <div class="text-right space-y-0.5 text-[9px] font-bold min-w-0">
+                    <div class="text-[#000000] whitespace-nowrap">
+                        Sumatra
+                        <span class="font-black text-[#006D65] ml-1">{{ immatureKpi.sumatraScore }}%</span>
+                        <span :class="[immatureKpi.sumatraMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[8px] ml-0.5']">
+                            <i :class="[immatureKpi.sumatraMoM < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
+                                Math.abs(immatureKpi.sumatraMoM) }}
+                        </span>
+                    </div>
+                    <div class="text-[#000000] whitespace-nowrap">
+                        Kalimantan
+                        <span class="font-black text-[#006D65] ml-1">{{ immatureKpi.kalimantanScore }}%</span>
+                        <span
+                            :class="[immatureKpi.kalimantanMoM < 0 ? 'text-[#EF4444]' : 'text-[#10B981]', 'text-[8px] ml-0.5']">
+                            <i :class="[immatureKpi.kalimantanMoM < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
+                                Math.abs(immatureKpi.kalimantanMoM) }}
+                        </span>
+                    </div>
                 </div>
             </div>
-            <div class="pt-1.5 border-t border-[#E2E8F0] flex items-center">
-                <span class="text-[10px] font-bold bg-[#D1FAE5] text-[#10B981] px-2 py-0.5 rounded-full"><i
-                        class="fas fa-caret-up"></i> {{ immatureKpi.momOverall }} pp MoM</span>
+            <div class="pt-1 border-t border-[#E2E8F0] flex items-center min-w-0">
+                <span
+                    :class="[immatureKpi.momOverall < 0 ? 'bg-[#FEE2E2] text-[#EF4444]' : 'bg-[#D1FAE5] text-[#10B981]', 'text-[9px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap']">
+                    <i :class="[immatureKpi.momOverall < 0 ? 'fas fa-caret-down' : 'fas fa-caret-up']"></i> {{
+                        Math.abs(immatureKpi.momOverall) }} pp MoM
+                </span>
             </div>
         </div>
     </PluginCardLayout>
