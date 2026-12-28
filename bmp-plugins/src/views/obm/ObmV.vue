@@ -173,68 +173,212 @@ onBeforeUnmount(() => {
         bgClass="bg-white text-slate-800">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/obm-v" />
 
-        <div v-else class="bg-white p-4 shadow-2xs flex flex-col justify-between w-full h-full overflow-hidden">
-            <h3 class="text-[11px] font-bold text-[#00463E] uppercase mb-1.5">HIGH / MID / LOW BY REGION &middot; TM
+        <div v-else class="obm-root p-4">
+
+            <h3 class="text-[11px] font-bold text-[#00463E] uppercase">
+                HIGH / MID / LOW BY REGION &middot; TM
             </h3>
-            <div class="space-y-3 my-1">
-                <div v-for="reg in regionBreakdown" :key="reg.name" class="space-y-2">
-                    <div class="text-[10px] font-bold text-[#00463E]">{{ reg.name }}</div>
-                    <div class="grid grid-cols-3 gap-2">
+            <div class="obm-regions">
+                <div v-for="reg in regionBreakdown" :key="reg.name" class="obm-region">
+                    <div class="obm-region-name">{{ reg.name }}</div>
+                    <div class="obm-boxes">
                         <!-- High Box -->
-                        <div class="flex items-center justify-between bg-[#D1FAE5] p-2 rounded border border-[#10B981]">
-                            <span class="text-xs font-black text-[#006D65]">
-                                {{ reg.highCount !== null ? reg.highCount : '-' }}/{{ reg.total !== null ? reg.total :
-                                    '-' }}
+                        <div class="obm-box obm-box-high">
+                            <span class="obm-count obm-count-high">
+                                {{ reg.highCount !== null ? reg.highCount : '-' }}/{{ reg.total !== null ? reg.total : '-' }}
                             </span>
-                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">
+                            <span class="obm-pct">
                                 {{ reg.highPct !== null ? reg.highPct + '%' : '-' }}
                             </span>
-                            <span class="text-[10px] font-bold"
-                                :class="[reg.highDiff && reg.highDiff.startsWith('-') ? 'text-[#EF4444]' : 'text-[#10B981]']"
+                            <span class="obm-diff"
+                                :class="reg.highDiff && reg.highDiff.startsWith('-') ? 'obm-neg' : 'obm-pos'"
                                 v-if="reg.highDiff">
                                 {{ reg.highDiff }}
                             </span>
                         </div>
                         <!-- Mid Box -->
-                        <div class="flex items-center justify-between bg-[#FEF3C7] p-2 rounded border border-[#F59E0B]">
-                            <span class="text-xs font-black text-[#B45309]">
-                                {{ reg.midCount !== null ? reg.midCount : '-' }}/{{ reg.total !== null ? reg.total : '-'
-                                }}
+                        <div class="obm-box obm-box-mid">
+                            <span class="obm-count obm-count-mid">
+                                {{ reg.midCount !== null ? reg.midCount : '-' }}/{{ reg.total !== null ? reg.total : '-' }}
                             </span>
-                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">
+                            <span class="obm-pct">
                                 {{ reg.midPct !== null ? reg.midPct + '%' : '-' }}
                             </span>
-                            <span class="text-[10px] font-bold"
-                                :class="[reg.midDiff && reg.midDiff.startsWith('-') ? 'text-[#EF4444]' : 'text-[#10B981]']"
+                            <span class="obm-diff"
+                                :class="reg.midDiff && reg.midDiff.startsWith('-') ? 'obm-neg' : 'obm-pos'"
                                 v-if="reg.midDiff">
                                 {{ reg.midDiff }}
                             </span>
                         </div>
                         <!-- Low Box -->
-                        <div class="flex items-center justify-between bg-[#FEE2E2] p-2 rounded border border-[#EF4444]">
-                            <span class="text-xs font-black text-[#B91C1C]">
-                                {{ reg.lowCount !== null ? reg.lowCount : '-' }}/{{ reg.total !== null ? reg.total : '-'
-                                }}
+                        <div class="obm-box obm-box-low">
+                            <span class="obm-count obm-count-low">
+                                {{ reg.lowCount !== null ? reg.lowCount : '-' }}/{{ reg.total !== null ? reg.total : '-' }}
                             </span>
-                            <span class="text-[9px] text-slate-600" style="margin-left: 0.35rem;">
+                            <span class="obm-pct">
                                 {{ reg.lowPct !== null ? reg.lowPct + '%' : '-' }}
                             </span>
-                            <span class="text-[10px] font-bold"
-                                :class="[reg.lowDiff && reg.lowDiff.startsWith('-') ? 'text-[#EF4444]' : 'text-[#10B981]']"
+                            <span class="obm-diff"
+                                :class="reg.lowDiff && reg.lowDiff.startsWith('-') ? 'obm-neg' : 'obm-pos'"
                                 v-if="reg.lowDiff">
                                 {{ reg.lowDiff }}
                             </span>
                         </div>
                     </div>
 
-                    <div
-                        class="w-full bg-[#F8FAFC] h-2 rounded-md overflow-hidden flex border border-[#E2E8F0] mt-2 mb-4">
-                        <div class="h-2" :style="{ width: reg.highBar + '%', backgroundColor: '#10B981' }"></div>
-                        <div class="h-2" :style="{ width: reg.midBar + '%', backgroundColor: '#F59E0B' }"></div>
-                        <div class="h-2" :style="{ width: reg.lowBar + '%', backgroundColor: '#EF4444' }"></div>
+                    <div class="obm-bar">
+                        <div :style="{ width: reg.highBar + '%', backgroundColor: '#10B981' }"></div>
+                        <div :style="{ width: reg.midBar + '%', backgroundColor: '#F59E0B' }"></div>
+                        <div :style="{ width: reg.lowBar + '%', backgroundColor: '#EF4444' }"></div>
                     </div>
                 </div>
             </div>
         </div>
     </PluginCardLayout>
 </template>
+
+<style scoped>
+/* Sizes scale with the plugin's own box (cqmin/cqh/cqw), so content fits any Tableau zone. */
+.obm-root {
+    container-type: size;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #ffffff;
+    color: #1e293b;
+}
+
+.obm-title {
+    flex: none;
+    margin: 0 0 2cqh;
+    font-weight: 700;
+    color: #00463e;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+/* Regions sit at the bottom; any extra height becomes space between title and regions. */
+.obm-regions {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5cqh;
+}
+
+.obm-region {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2cqh;
+}
+
+.obm-region-name {
+    flex: none;
+    font-size: clamp(8px, 4.5cqmin, 12px);
+    font-weight: 700;
+    color: #00463e;
+    line-height: 1.2;
+}
+
+/* Boxes scale with the zone height but never exceed 64px. */
+.obm-boxes {
+    flex: none;
+    height: clamp(22px, 16cqh, 44px);
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2cqmin;
+}
+
+.obm-box {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    align-content: center;
+    gap: 0.5cqmin 1cqmin;
+    padding: 2cqmin;
+    border-radius: 4px;
+    border: 1px solid;
+    overflow: hidden;
+}
+
+.obm-box-high {
+    background: #d1fae5;
+    border-color: #10b981;
+}
+
+.obm-box-mid {
+    background: #fef3c7;
+    border-color: #f59e0b;
+}
+
+.obm-box-low {
+    background: #fee2e2;
+    border-color: #ef4444;
+}
+
+.obm-count {
+    font-size: clamp(8px, 4.5cqmin, 14px);
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.obm-count-high {
+    color: #006d65;
+}
+
+.obm-count-mid {
+    color: #b45309;
+}
+
+.obm-count-low {
+    color: #b91c1c;
+}
+
+.obm-pct {
+    font-size: clamp(7px, 3.5cqmin, 11px);
+    color: #475569;
+    white-space: nowrap;
+}
+
+.obm-diff {
+    font-size: clamp(7px, 3.5cqmin, 11px);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.obm-pos {
+    color: #10b981;
+}
+
+.obm-neg {
+    color: #ef4444;
+}
+
+.obm-bar {
+    flex: none;
+    display: flex;
+    width: 100%;
+    height: clamp(4px, 2.5cqmin, 10px);
+    margin-top: 0.5cqh;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #f8fafc;
+}
+
+.obm-bar>div {
+    height: 100%;
+}
+</style>
