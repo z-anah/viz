@@ -125,23 +125,21 @@ onBeforeUnmount(() => {
     <PluginLayout :loading="loading" :error="error" title="BMP Score TM" bgClass="bg-white">
         <RequiredMarks v-if="!isTableauMode" :requiredMarks="requiredMarks" manifestUrl="/nbb-ii" />
 
-        <div v-else class="bg-white shadow-2xs flex flex-col justify-between w-full h-full">
-            <div class="flex flex-row gap-2 mb-2">
-                <div style="width: calc(84% - 0.8rem);"
-                    class="bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
+        <div v-else class="bg-white shadow-2xs flex flex-col w-full h-full min-h-0 min-w-0 overflow-hidden">
+            <div class="flex flex-row gap-2 mb-2 shrink-0 min-w-0">
+                <div class="w-[calc(84%_-_0.8rem)] shrink-0 min-w-0 bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
                     <span class="text-[10px] font-black text-[#00463E] uppercase tracking-wider">INPUT &middot; 70%
                         <span class="font-normal text-[9px] text-slate-500">BMP ACTIVITIES (5 CATEGORIES)</span></span>
                 </div>
-                <div style="width: calc(17% - 0.8rem);" class=" bg-[#F1F5F9] px-3 py-1.5 rounded border
-                    border-[#E2E8F0] flex items-center">
+                <div class="w-[calc(17%_-_0.8rem)] shrink-0 min-w-0 bg-[#F1F5F9] px-3 py-1.5 rounded border border-[#E2E8F0] flex items-center">
                     <span class="text-[10px] font-black text-[#00463E] uppercase tracking-wider">OUTPUT &middot;
                         30%</span>
                 </div>
             </div>
 
-            <div class="flex flex-row gap-2 flex-1 items-stretch">
+            <div class="flex flex-row gap-2 flex-1 min-h-0 min-w-0 items-stretch [&>div]:min-w-0 [&>div]:min-h-0">
                 <div
-                    class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1">
+                    class="bg-white p-3 rounded-lg border border-[#E2E8F0] flex flex-col justify-between shadow-2xs flex-1 min-w-0 min-h-0">
                     <div>
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Upkeep Management</h4>
                         <span class="text-[9px] text-slate-400">weight 20%</span>
@@ -262,7 +260,7 @@ onBeforeUnmount(() => {
                         <h4 class="text-[11px] font-bold text-slate-900 leading-tight">Yield Gap Production</h4>
                         <span class="text-[9px] text-slate-400">weight 100% (Output)</span>
                     </div>
-                    <div class="flex flex-row gap-0.5 text-center">
+                    <div class="flex flex-row gap-0.5 text-center min-w-0 [&>div]:min-w-0">
                         <div class="flex-1">
                             <span class="text-[8px] text-slate-400 block">Budget</span>
                             <strong class="text-[10px] font-black text-slate-800">{{ yieldData.budget }}</strong>
